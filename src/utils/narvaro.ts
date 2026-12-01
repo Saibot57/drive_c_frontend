@@ -64,6 +64,11 @@ export type PassGroups = {
   names?: string[];
   /** Den sparade indelning grupperna lades på från (`GroupTemplate.id`). */
   from?: string;
+  /**
+   * Projektet passet hör till (`Project.id`), när grupperna sparades i ett
+   * projektpass. Sådana pass räknas inte in i `MAX_STORED_GROUP_SESSIONS`.
+   */
+  project?: string;
 };
 export type GroupsStore = Record<string, PassGroups>;
 /** Passets nyckel (`sessionKey`) till klassens eget namn på just det passet. */
@@ -784,13 +789,19 @@ export function groupsText(label: string, view: { groups: string[][]; pool: stri
   return `${label}\n\n${lines.join('\n')}`;
 }
 
-/** Behåller de `max` senaste passen. Nycklarna börjar med datum, så de sorteras rätt. */
-export function trimSessions<T>(store: Record<string, T>, max: number): Record<string, T> {
-  const keys = Object.keys(store).sort();
+/**
+ * Behåller de `max` senaste passen. Nycklarna börjar med datum, så de sorteras
+ * rätt. Poster där `keep` är sant räknas inte och tas aldrig bort.
+ */
+export function trimSessions<T>(store: Record<string, T>, max: number, keep?: (value: T) => boolean): Record<string, T> {
+  const keys = Object.keys(store).filter(k => !keep?.(store[k])).sort();
   if (keys.length <= max) return store;
-  const keep = new Set(keys.slice(keys.length - max));
-  return Object.fromEntries(Object.entries(store).filter(([k]) => keep.has(k)));
+  const drop = new Set(keys.slice(0, keys.length - max));
+  return Object.fromEntries(Object.entries(store).filter(([k]) => !drop.has(k)));
 }
+
+/** Projektpassens grupper räknas inte in i gränsen (docs/plans/narvaro-projekt.md, 13.2). */
+export const isProjectGroups = (g: PassGroups) => !!g.project;
 
 /* ---------- lagring ---------- */
 
@@ -870,6 +881,7 @@ export function sanitizeGroups(raw: unknown): GroupsStore {
       if (names.some(Boolean)) pg.names = names;
     }
     if (str(g.from)) pg.from = str(g.from);
+    if (str(g.project)) pg.project = str(g.project);
     out[key] = pg;
   });
   return out;

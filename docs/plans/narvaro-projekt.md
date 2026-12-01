@@ -4,8 +4,8 @@ Status: Pågår
 
 Läget 2026-12-01: vision och syfte (avsnitt 1–9) efter en intervju med
 Tobias, och den tekniska planen (avsnitt 10–21). Steg 0 (backend) är byggt
-2026-12-01 på backendgrenen `claude/narvaro-projekt-nyckel` och ska ut före
-frontend. Ingen kod i frontend är skriven.
+2026-12-01 (backend #62) och ska ut före frontend. Steg 1–3 (modellen,
+sparningen och grupperna) är byggda 2026-12-01. Kvar är steg 4–7.
 
 Bygger på [narvaro-schemakoppling.md](narvaro-schemakoppling.md),
 [narvaro-veckokarta.md](narvaro-veckokarta.md),
@@ -752,15 +752,15 @@ Varje steg avslutas med `pnpm exec tsc --noEmit`, `pnpm lint`, `pnpm test`
 och `pnpm build`. Bocka av steget här och uppdatera raden i
 `docs/plans/README.md` i samma PR. Avvikelser skrivs i avsnitt 20.
 
-- [x] **0. Backend.** (2026-12-01, backendgrenen `claude/narvaro-projekt-nyckel`)
+- [x] **0. Backend.** (2026-12-01, backend #62)
   `projekt` i `FIXED_KEYS`, test och rad i `DEPLOY.md` (11.3). Ut före steg 2.
-- [ ] **1. Modellen och reglerna.** `narvaroProjects.ts` med typer,
+- [x] **1. Modellen och reglerna.** (2026-12-01) `narvaroProjects.ts` med typer,
   `sanitizeProjects`, `projectPasses`, `projectIndex`, `projectsAt`,
   `projectUnit`, `projectClasses`, `pruneProjects`, `renameProjectsClass`,
   med test (12.6).
-- [ ] **2. Sparningen.** `PROJEKT_KEY`, `NarvaroData.projects`,
+- [x] **2. Sparningen.** (2026-12-01) `PROJEKT_KEY`, `NarvaroData.projects`,
   `documentsToSave`, `enterReady`, `renameClass`, med test.
-- [ ] **3. Grupperna.** `effectiveGroups`, `withProjectGroups`,
+- [x] **3. Grupperna.** (2026-12-01) `effectiveGroups`, `withProjectGroups`,
   `PassGroups.project`, `trimSessions` med `keep`, kopplingen i
   `Narvaro.tsx` och mobilen, med test (13.4).
 - [ ] **4. Skapa och ändra.** `NarvaroProjects.tsx`, knappen Projekt,
@@ -812,3 +812,30 @@ Skrivs av sessionen som bygger stegen.
   `projekt` (`test_fixed_documents_are_never_purged`).
 - Modellens docstring (`models/narvaro_models.py`) räknade inte upp
   `grupper`. Nu står både `grupper` och `projekt` där.
+
+### Steg 1–3 (2026-12-01)
+
+- **Två filer i stället för en.** `utils/narvaroProjects.ts` har modellen
+  (typer, `sanitizeProjects`, `sanitizeProjektDoc`, `renameProjectsClass`,
+  `pruneProjects`, `projectOrder`, `templatesKey`). `utils/narvaroProjectPasses.ts`
+  har det som behöver veckor och schema (`projectPasses`, `projectIndex`,
+  `projectsAt`, `projectHit`, `projectUnit`, `projectClasses`,
+  `effectiveGroups`, `withProjectGroups`). `narvaroDocs.ts` importerar
+  modellen, och uträkningen behöver `weekMonday` ur `narvaroDocs.ts`. I en fil
+  hade importen gått i en cirkel (som `PassOwners` i mina pass).
+- `pruneProjects(list, isGone)` tar en funktion i stället för `now`, av samma
+  skäl. `documentsToSave` skickar den gallringen som gäller för veckorna.
+- `effectiveGroups` tar passets nyckel, de visade klasserna, uppslaget,
+  projekten, indelningarna och arken, i stället för `unit` och `people`. Den
+  ger också `project` när passet redan har sparade grupper eller saknar
+  indelning, så att `saveGroups` kan märka passet med projektet ändå.
+- `withProjectGroups(groups, projects, templates, weeks)` märker de lånade
+  grupperna med `project`.
+- `isProjectGroups` i `narvaro.ts` är `keep` för `trimSessions`.
+- **Ingen hook än.** Uppslaget för den visade veckan är en `useMemo` i
+  `Narvaro.tsx` (cirka tio rader). `useNarvaroProjects` (avsnitt 18) skrivs i
+  steg 5, när det öppnade projektet tillkommer.
+- Lägg på indelning frågar nu också när passet har projektets lånade grupper,
+  eftersom de syns i passet.
+- Inte provat i webbläsaren: ett projekt går inte att skapa förrän i steg 4.
+  Sidan utan projekt beter sig som förut (alla tester gröna).

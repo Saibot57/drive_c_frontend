@@ -75,7 +75,9 @@ import {
   toggleClassOnDay,
   toggleStamp,
   trimSessions,
+  isProjectGroups,
 } from '@/utils/narvaro';
+import { effectiveGroups, projectIndex } from '@/utils/narvaroProjectPasses';
 import {
   GroupTemplate,
   applyTemplate,
@@ -254,6 +256,13 @@ export default function Narvaro() {
   const weekEntries = thisWeek?.entries ?? NO_ENTRIES;
   const { ensureWeek } = schedule;
   useEffect(() => { ensureWeek(viewWeek); }, [viewWeek, ensureWeek]);
+  // Projekten: vilka pass i den visade veckan som hör till ett projekt (docs/plans/narvaro-projekt.md).
+  const projects = sync.data.projects;
+  const classNamesKey = classNames.join('+');
+  const projIndex = useMemo(
+    () => projectIndex(isExample ? [] : projects, [{ week: viewWeek, sheets, classNames, weekEntries: shownSchedule?.entries ?? null }]),
+    [isExample, projects, viewWeek, sheets, classNamesKey, shownSchedule], // eslint-disable-line react-hooks/exhaustive-deps
+  );
   const teacherNames = useMemo(() => collectTeacherNames(weekEntries), [weekEntries]);
   const scheduleName = useNarvaroScheduleName(user?.username, teacherNames);
   // Vems ett pass är: schemat för den visade veckan och användarens rättelser.
@@ -404,7 +413,11 @@ export default function Narvaro() {
   const gKey = groupsKey(key, nameClasses);
   const excludedHere = useMemo(() => new Set(excluded[gKey] ?? []), [excluded, gKey]);
   const active = present.filter(p => !excludedHere.has(p.name)).map(p => p.name);
-  const storedPass = groups[gKey];
+  // Passets grupper: de sparade, annars projektets indelning (lånad, sparas först när den ändras).
+  const effective = isExample
+    ? { pass: groups[gKey] ?? null, borrowed: false, project: undefined }
+    : effectiveGroups({ stored: groups[gKey], key, shown: nameClasses, index: projIndex, projects, templates: sync.data.templates, sheets });
+  const storedPass = effective.pass ?? undefined;
   const stored = storedPass?.groups;
   const view = stored ? groupView(stored, active) : null;
   // Mobilen: andra pass samma dag som har grupper, när det valda saknar.
@@ -452,8 +465,12 @@ export default function Narvaro() {
   };
   useEffect(() => setNaming(null), [key]);
   // Slumpade och tomma grupper är inte längre en indelnings: namnen och `from` släpps.
-  const saveGroups = (next: PassGroups | string[][]) =>
-    setGroups(trimSessions({ ...groups, [gKey]: Array.isArray(next) ? { groups: next } : next }, MAX_STORED_GROUP_SESSIONS));
+  // Ett projektpass grupper märks med projektet och räknas inte in i gränsen för sparade pass.
+  const saveGroups = (next: PassGroups | string[][]) => {
+    const pg: PassGroups = Array.isArray(next) ? { groups: next } : next;
+    const tagged = effective.project ? { ...pg, project: effective.project } : pg;
+    setGroups(trimSessions({ ...groups, [gKey]: tagged }, MAX_STORED_GROUP_SESSIONS, isProjectGroups));
+  };
 
   /* ---------- sparade indelningar ---------- */
   // Indelningarna är alltid de riktiga, även när exemplet visas, men läggs inte på exemplets pass.
@@ -476,7 +493,7 @@ export default function Narvaro() {
     userPicked.current = true;
     if (classes.join('+') !== selected.join('+')) setChosen(classes);
     if (replace) {
-      setSavedGroups(trimSessions({ ...savedGroups, [gk]: applyTemplate(t, tbl.people) }, MAX_STORED_GROUP_SESSIONS));
+      setSavedGroups(trimSessions({ ...savedGroups, [gk]: applyTemplate(t, tbl.people) }, MAX_STORED_GROUP_SESSIONS, isProjectGroups));
       setToast(`${t.name} lagd på`);
     }
     setMode('groups');
@@ -486,7 +503,9 @@ export default function Narvaro() {
   const requestApply = (id: string, askFirst = true) => {
     const t = templates.find(x => x.id === id);
     if (!t || isExample) return;
-    const has = !!savedGroups[applyTarget(t).gk]?.groups.some(g => g.length);
+    const gk = applyTarget(t).gk;
+    // Projektets lånade grupper räknas också: de syns i passet.
+    const has = !!(savedGroups[gk] ?? (gk === gKey ? storedPass : undefined))?.groups.some(g => g.length);
     if (!has) applyNow(id);
     else if (askFirst) setAsk({ kind: 'replace', id, name: t.name });
     else applyNow(id, false);
