@@ -196,3 +196,23 @@ till ett nytt projekt.
    `grupper`, eftersom ett projekt går över flera veckor och ska ligga kvar
    efter gallringen. Det kräver en ny nyckel i backendens `FIXED_KEYS`, och
    backend måste ut först. Avgörs i den tekniska planen.
+
+## 10. Att väga in i den tekniska planen
+
+Punkterna kommer från sessionen för sparade indelningar (2026-12-01).
+
+1. **Lånade grupper.** Skrivs indelningen in i `groups` när ett projektpass
+   öppnas, sparas den på varje enhet som visar passet. Det kan ge 409, och
+   veckodokumentet växer. Ett alternativ är att räkna fram grupperna med
+   `applyTemplate` när passet visas och spara först när användaren ändrar
+   något i passet.
+2. **Gränsen på 40 pass** sätts i `saveGroups` i `Narvaro.tsx`
+   (`trimSessions(…, MAX_STORED_GROUP_SESSIONS)`). För att undanta
+   projektpass måste den veta vilka `groupsKey` som hör till ett projekt.
+   Med lånade grupper sparas de flesta projektpass inte alls, och då blir
+   problemet mindre.
+3. **Var för sig, en indelning per klass.** Anropa `applyTemplate` klass för
+   klass med `combineSheets(sheets, [klass]).people` och spara under
+   `groupsKey(pass, [klass])`. Kör den inte på alla klasser med en indelning
+   per klass. Då kan matchningen på bara namnet (varv 2) placera elever i
+   fel klass.
