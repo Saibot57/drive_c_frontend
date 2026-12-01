@@ -187,7 +187,7 @@ till ett nytt projekt.
 | Längd | Varierar mycket, från några pass till en termin. |
 | Ihop och var för sig | Ihop är en lista med gemensamma grupper. Var för sig är en lista per klass. |
 | Välja pass | Veckodag och tid, text i schemat och klick i kartan. Regeln utgår från schemapasset. |
-| Text i schemat | Texten får stå var som helst i titeln eller Innehåll, och `*` är vad som helst (`Dockteater*`, `Dock*teater`), som i exportens sökning. Tillagt 2026-12-01. |
+| Text i schemat | Texten får stå var som helst i titeln eller Innehåll, och `*` är vad som helst (`Dockteater*`, `Dock*teater`), som i exportens sökning. Tillagt 2026-12-01 (#302). |
 | Pass som inte blev av | Kan tas bort ur projektet för sig. |
 | Heldag | Varje pass den dagen hör till projektet, med egna anteckningar. Kartan visar en ruta per pass. |
 | Vecka utan schema | Regeln hittar inga pass den veckan. Passen kan klickas in. |
@@ -925,7 +925,7 @@ Skrivs av sessionen som bygger stegen.
   noteringar. Inga fel i konsolen. Gruppvyn i Följ är inte provad i
   webbläsaren, bara i testerna.
 
-### Svaren på de öppna frågorna (2026-12-01)
+### Svaren på de öppna frågorna (2026-12-01, #302)
 
 - Ihop i exporten: `ExportInput.extra` har `together`, och `projectExport`
   ger en post per pass med alla klasserna när projektet är ihop.
@@ -935,7 +935,7 @@ Skrivs av sessionen som bygger stegen.
 - Flera projekt på samma pass krävde ingen ändring i logiken. Kartans ruta
   har alla projektens namn som hjälptext.
 
-### `*` i textregeln (2026-12-01)
+### `*` i textregeln (2026-12-01, #302)
 
 - Tobias ville kunna skriva `Dockteater*`. Textregeln jämförde bokstav för
   bokstav, så `*` träffade ingenting. `ruleMatches` använder nu
