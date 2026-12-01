@@ -41,7 +41,7 @@ räcker: den som undrar ser läget på GitHub.
 | [Närvarorutor: exportera noteringar som Excel-fil](narvaro-excel.md) | Pågår. Byggd 2026-11-18. Kvar: Tobias prov i avsnitt 7 |
 | [Närvarorutor: sparade gruppindelningar](narvaro-sparade-grupper.md) | Pågår. Steg 1 byggt 2026-11-26 (backend #61). Steg 2–3 (logik och sparning) byggda 2026-11-26 (#295). Steg 4 (gruppnamnen i texter, export och mobil) byggt 2026-11-26 (#296). Steg 5–7 (gränssnittet) byggda 2026-11-26 (#297). Kvar: proven mot riktig backend |
 | [Närvarorutor: mina pass och passlistan i exporten](narvaro-mina-pass.md) | Pågår. Alla steg 1–5 byggda 2026-12-01 (#299). Kvar: proven mot riktig backend |
-| [Närvarorutor: projekt](narvaro-projekt.md) | Planerad. Vision, syfte och teknisk plan 2026-12-01. Steg 0 (backend) först |
+| [Närvarorutor: projekt](narvaro-projekt.md) | Pågår. Vision, syfte och teknisk plan 2026-12-01. Steg 0 (backend) byggt 2026-12-01 |
 
 Lägg till en rad här när en ny plan skrivs.
 

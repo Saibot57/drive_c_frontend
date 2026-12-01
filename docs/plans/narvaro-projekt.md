@@ -1,10 +1,11 @@
 # Närvarorutor: projekt
 
-Status: Planerad
+Status: Pågår
 
 Läget 2026-12-01: vision och syfte (avsnitt 1–9) efter en intervju med
-Tobias, och den tekniska planen (avsnitt 10–19). Ingen kod är skriven. Steg 0
-görs i backend och ska ut först.
+Tobias, och den tekniska planen (avsnitt 10–21). Steg 0 (backend) är byggt
+2026-12-01 på backendgrenen `claude/narvaro-projekt-nyckel` och ska ut före
+frontend. Ingen kod i frontend är skriven.
 
 Bygger på [narvaro-schemakoppling.md](narvaro-schemakoppling.md),
 [narvaro-veckokarta.md](narvaro-veckokarta.md),
@@ -751,8 +752,8 @@ Varje steg avslutas med `pnpm exec tsc --noEmit`, `pnpm lint`, `pnpm test`
 och `pnpm build`. Bocka av steget här och uppdatera raden i
 `docs/plans/README.md` i samma PR. Avvikelser skrivs i avsnitt 20.
 
-- [ ] **0. Backend.** `projekt` i `FIXED_KEYS`, test och rad i `DEPLOY.md`
-  (11.3). Ut före steg 2.
+- [x] **0. Backend.** (2026-12-01, backendgrenen `claude/narvaro-projekt-nyckel`)
+  `projekt` i `FIXED_KEYS`, test och rad i `DEPLOY.md` (11.3). Ut före steg 2.
 - [ ] **1. Modellen och reglerna.** `narvaroProjects.ts` med typer,
   `sanitizeProjects`, `projectPasses`, `projectIndex`, `projectsAt`,
   `projectUnit`, `projectClasses`, `pruneProjects`, `renameProjectsClass`,
@@ -804,3 +805,10 @@ mobilläget.
 ## 21. Avvikelser från planen
 
 Skrivs av sessionen som bygger stegen.
+
+### Steg 0 (2026-12-01)
+
+- Testet för `grupper` blev ett parametriserat test för `grupper` och
+  `projekt` (`test_fixed_documents_are_never_purged`).
+- Modellens docstring (`models/narvaro_models.py`) räknade inte upp
+  `grupper`. Nu står både `grupper` och `projekt` där.
