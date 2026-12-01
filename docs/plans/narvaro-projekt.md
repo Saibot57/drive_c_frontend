@@ -2,15 +2,17 @@
 
 Status: Planerad
 
-Läget 2026-12-01: utkast till vision och syfte efter en intervju med Tobias.
-Det finns ingen teknisk plan och ingen kod. Den tekniska planen skrivs när
-Tobias ber om den.
+Läget 2026-12-01: vision och syfte (avsnitt 1–9) efter en intervju med
+Tobias, och den tekniska planen (avsnitt 10–19). Ingen kod är skriven. Steg 0
+görs i backend och ska ut först.
 
 Bygger på [narvaro-schemakoppling.md](narvaro-schemakoppling.md),
 [narvaro-veckokarta.md](narvaro-veckokarta.md),
 [narvaro-sparade-grupper.md](narvaro-sparade-grupper.md),
 [narvaro-mina-pass.md](narvaro-mina-pass.md) och exporten
 ([narvaro-export.md](narvaro-export.md), [narvaro-excel.md](narvaro-excel.md)).
+Planen ska gå att lämna till en ny session: det som behövs står här eller i
+filerna den pekar på.
 
 ## 1. Vad användaren vill
 
@@ -64,6 +66,7 @@ måndag, var för sig, med ett avslutande prov 2026-12-01.
 | **Projektpass** | Ett pass (`sessionKey`: datum, dag och kolumn) för en av projektets klasser som hör till projektet, enligt en regel eller för att det klickats in. |
 | **Regel** | Ett sätt att peka ut många pass på en gång: veckodag och tid ("måndagar 08.30, v. 45–49") eller text i schemat ("Dockteater" i titel eller Innehåll). Regeln utgår från schemapasset, alltså rutan i schemaplaneraren. |
 | **Projektets indelning** | En sparad indelning (se [narvaro-sparade-grupper.md](narvaro-sparade-grupper.md)). Ihop: en indelning. Var för sig: en per klass. |
+| **Öppnat projekt** | Ett projekt som kartan och mobilen visar just nu. Då syns alla projektets pass, även andras. |
 
 ## 5. Användningsfall
 
@@ -85,12 +88,16 @@ måndag, var för sig, med ett avslutande prov 2026-12-01.
 
 ### 5.2 Under lektionen
 
-- I kartan syns projektets pass tydligt, med projektets namn.
+- **Öppna projektet** (i listan över projekt, eller i mobilens passval). Då
+  visar kartan och mobilens passchip projektets pass, även de som hålls av
+  andra. Utan öppnat projekt gäller Mina pass / Alla som i dag, och andras
+  projektpass döljs i Mina pass.
+- I kartan står projektets namn på projektpassen.
 - När ett projektpass öppnas, i kartan eller på mobilen:
   - **visas projektets klasser**: ihop, alla i en lista; var för sig, den
     klass där ditt namn står i schemat, annars den du valde senast,
-  - **läggs projektets indelning på** om passet saknar grupper (har passet
-    redan grupper rörs de inte),
+  - **visas projektets indelning** om passet saknar grupper (har passet
+    redan grupper gäller de),
   - **öppnas läget Grupper**,
   - **står projektets namn i rubriken**, t.ex. "Dockteater · Tisdag 24/11 ·
     10.00-11.30".
@@ -109,10 +116,10 @@ projektet.
 - **Exportera projektet**: alla projektpass, även andras, när närvaron är
   tagen. **Kryssen räcker**: ett pass utan noteringar kommer med, så att det
   syns vem som var där och vem som missat. Text, Google Dokument och Excel.
-- **Följa en elev** genom projektet: elevens närvaro, stämplar och
+- **Följa en elev** genom projektet, i projektets egen vy: elevens närvaro,
+  stämplar och noteringar pass för pass.
+- **Följa en grupp** genom projektet, i samma vy: gruppens elever och deras
   noteringar pass för pass.
-- **Följa en grupp** genom projektet: gruppens elever och deras noteringar
-  pass för pass.
 
 ### 5.5 När projektet är slut
 
@@ -131,11 +138,13 @@ till ett nytt projekt.
 - Skapa, ändra och ta bort projekt på datorn.
 - Klasser, ihop eller var för sig, period, regler, klickade pass och pass
   som tagits bort ur en regel.
-- Projektets indelning, som läggs på av sig själv.
+- Projektets indelning, som visas av sig själv.
 - Projektpassens grupper sparas så länge veckan finns, utan gränsen på 40
   pass som gäller andra pass (`MAX_STORED_GROUP_SESSIONS`).
 - Projektets namn i kartan, rubriken och exporten.
-- Mobilen använder projekten (klasser, grupper, namn) men skapar dem inte.
+- Öppna ett projekt, så att kartan och mobilen visar dess pass.
+- Mobilen använder projekten (öppna, klasser, grupper, namn) men skapar dem
+  inte.
 - Export av ett projekt, med andras pass där närvaron är tagen.
 - En vy för en elev och en grupp genom projektet.
 
@@ -155,13 +164,17 @@ till ett nytt projekt.
   Förval av en indelning för återkommande pass sköts upp i den planen
   (avsnitt 10). Projekt är det förvalet.
 - **Mina pass och passlistan i exporten** ([narvaro-mina-pass.md](narvaro-mina-pass.md)):
-  projekt ändrar inte vems ett pass är. Passlistan kan få filtret
-  `projekt:`. Den bör då visa projektets pass även när "Bara mina pass" är
-  på, och även pass utan noteringar.
+  projekt ändrar inte vems ett pass är. Passlistan får filtret `projekt:`,
+  som visar projektets pass även när "Bara mina pass" är på, och även pass
+  utan noteringar.
 - **Excel-exporten** (`narvaro-excel-v2.md` på grenen
   `claude/narvaro-excel-mockuper`, upplägget är inte valt): "följa en elev"
-  och "följa en grupp" liknar Elevkort och Pass i upplägg D. Ett projekt kan
-  vara ett naturligt omfång för filen.
+  och "följa en grupp" liknar Elevkort och Pass i upplägg D. Kolumnen
+  Projekt (avsnitt 16) behöver komma med i det upplägg som väljs.
+- **Hela dagen** (grenen `claude/narvaro-hela-dagen`, inte i `main`
+  2026-12-01): ändrar när Hela dagen väljs och hur den syns. Avsnitt 15.2
+  ändrar också hur heldagar ritas i kartan. Den som bygger steg 5 läser in
+  den grenen först, om den kommit in i `main`.
 
 ## 8. Beslut från intervjun
 
@@ -173,46 +186,621 @@ till ett nytt projekt.
 | Ihop och var för sig | Ihop är en lista med gemensamma grupper. Var för sig är en lista per klass. |
 | Välja pass | Veckodag och tid, text i schemat och klick i kartan. Regeln utgår från schemapasset. |
 | Pass som inte blev av | Kan tas bort ur projektet för sig. |
-| Heldag | Varje pass den dagen hör till projektet, med egna anteckningar. |
+| Heldag | Varje pass den dagen hör till projektet, med egna anteckningar. Kartan visar en ruta per pass. |
 | Vecka utan schema | Regeln hittar inga pass den veckan. Passen kan klickas in. |
-| Förindelade grupper | En sparad indelning (ihop) eller en per klass (var för sig). Läggs på av sig själv när passet saknar grupper. |
+| Förindelade grupper | En sparad indelning (ihop) eller en per klass (var för sig). Visas av sig själv när passet saknar grupper. |
 | Öppna ett projektpass | Projektets klasser, läget Grupper och projektets namn i rubriken. |
 | Var för sig, båda klasserna samtidigt | Den klass där ditt namn står i schemat, annars den som valdes senast. |
-| Projektpass och Mina pass | Oberoende. Ett projektpass räknas inte som ditt. |
+| Projektpass och Mina pass | Oberoende. Ett projektpass räknas inte som ditt och döljs i Mina pass, utom när projektet är **öppnat**. |
 | Andras pass i exporten | Kommer med när arket har kryss, även utan noteringar. |
-| I efterhand | Export, en elev genom projektet, en grupp genom projektet. |
+| I efterhand | Export, en elev genom projektet, en grupp genom projektet. Eleven och gruppen följs i projektets egen vy. |
 | Gruppernas gräns på 40 pass | Gäller inte projektpass. Deras grupper sparas så länge veckan finns. |
 | Pass utan projekt | Som i dag. |
-| Mobilen | Använder projekt men skapar och ändrar dem inte. |
+| Mobilen | Använder och öppnar projekt men skapar och ändrar dem inte. |
 | Slut och gallring | Slutar efter sista veckan. Gallras med veckorna. Projektet ligger kvar tills det tas bort. |
 
 ## 9. Öppna frågor
 
 1. **Flera projekt på samma pass.** Tobias vet inte än om det behövs.
-   Planen bör inte göra det omöjligt.
-2. **Klasser utan ark.** Vad visas när en av projektets klasser saknar ark en
-   vecka, eller saknar passet i sitt ark?
-3. **Var projekten sparas.** Troligen ett eget krypterat dokument, som
-   `grupper`, eftersom ett projekt går över flera veckor och ska ligga kvar
-   efter gallringen. Det kräver en ny nyckel i backendens `FIXED_KEYS`, och
-   backend måste ut först. Avgörs i den tekniska planen.
+   Datamodellen tillåter det (varje projekt räknar fram sina pass för sig).
+   Gränssnittet visar alla namnen, och grupperna tas från det projekt som
+   började först (avsnitt 13). Behöver det mer, tas det när det händer.
 
-## 10. Att väga in i den tekniska planen
+Besvarat i den tekniska planen: klasser utan ark (avsnitt 12.3) och var
+projekten sparas (avsnitt 11).
 
-Punkterna kommer från sessionen för sparade indelningar (2026-12-01).
+---
 
-1. **Lånade grupper.** Skrivs indelningen in i `groups` när ett projektpass
-   öppnas, sparas den på varje enhet som visar passet. Det kan ge 409, och
-   veckodokumentet växer. Ett alternativ är att räkna fram grupperna med
-   `applyTemplate` när passet visas och spara först när användaren ändrar
-   något i passet.
-2. **Gränsen på 40 pass** sätts i `saveGroups` i `Narvaro.tsx`
-   (`trimSessions(…, MAX_STORED_GROUP_SESSIONS)`). För att undanta
-   projektpass måste den veta vilka `groupsKey` som hör till ett projekt.
-   Med lånade grupper sparas de flesta projektpass inte alls, och då blir
-   problemet mindre.
-3. **Var för sig, en indelning per klass.** Anropa `applyTemplate` klass för
-   klass med `combineSheets(sheets, [klass]).people` och spara under
-   `groupsKey(pass, [klass])`. Kör den inte på alla klasser med en indelning
-   per klass. Då kan matchningen på bara namnet (varv 2) placera elever i
-   fel klass.
+# Teknisk plan
+
+## 10. Översikt
+
+| Del | Var | Avsnitt |
+|---|---|---|
+| Nyckeln `projekt` godkänns | backend `api/narvaro_routes.py` | 11.3 |
+| Typer, städning, regler och vilka pass som hör till projektet | ny `src/utils/narvaroProjects.ts` | 11, 12 |
+| Sparning i eget dokument | `utils/narvaroDocs.ts`, `hooks/useNarvaroSync.ts` | 11 |
+| Lånade grupper och gränsen på 40 | `utils/narvaro.ts`, `utils/narvaroProjects.ts` | 13 |
+| Skapa och ändra | ny `components/narvaro/NarvaroProjects.tsx` | 14 |
+| Passkortets knapp | ny `components/narvaro/NarvaroProjectButton.tsx` | 14.3 |
+| Kartan, öppnat projekt och mobilen | `utils/narvaroWeekMap.ts`, `NarvaroWeekMap.tsx`, `NarvaroPassChips.tsx` | 15 |
+| Exporten | `utils/narvaroExport.ts`, `utils/narvaroSearch.ts`, `NarvaroExportDialog.tsx` | 16 |
+| Följa elev och grupp | ny `utils/narvaroProjectFollow.ts`, ny `components/narvaro/NarvaroProjectFollow.tsx` | 17 |
+| Kopplingen i sidan | ny `hooks/useNarvaroProjects.ts` | 18 |
+
+`Narvaro.tsx` (1 352 rader) får bara kopplingar. Allt med logik läggs i
+`utils/` med test, och tillståndet för projekten i `useNarvaroProjects`.
+
+## 11. Datamodell och sparning
+
+### 11.1 Typerna (`utils/narvaroProjects.ts`)
+
+```ts
+/** En regel som pekar ut schemapass. */
+export type ProjectRule =
+  /** Schemapass som börjar den veckodagen och tiden ("Måndag", "08:30"). */
+  | { kind: 'time'; day: string; start: string }
+  /** Schemapass vars titel eller Innehåll har texten (utan hänsyn till versaler). */
+  | { kind: 'text'; text: string };
+
+export type Project = {
+  id: string;            // slumpat som GroupTemplate.id, ändras aldrig
+  name: string;          // högst 40 tecken, cleanPassName-stil
+  classes: string[];     // cleanClassName; '' (ark utan klass) tillåts inte
+  together: boolean;     // ihop eller var för sig
+  first: string;         // veckonyckel, `w2026-45`
+  last: string;          // veckonyckel, first <= last
+  rules: ProjectRule[];
+  /** Klickade pass: passets nyckel (`sessionKey`) till klasserna. */
+  added: Record<string, string[]>;
+  /** Pass som en regel tagit med men som tagits bort: nyckel till klasserna. */
+  removed: Record<string, string[]>;
+  /** Indelningarna: `'+'`-förenade klasser (ihop) eller klassen (var för sig) till `GroupTemplate.id`. */
+  templates: Record<string, string>;
+  updatedAt: string;     // ISO, för listans ordning
+};
+
+export type ProjektDoc = { projects: Project[] };
+```
+
+- Nyckeln i `templates` är samma som slutet på `groupsKey` (`Oliv+Rosa`,
+  eller `Rosa`). Ihop: en post med alla projektets klasser sorterade. Var för
+  sig: en post per klass. Det är det `groupsKey` redan använder, så
+  uppslaget blir direkt.
+- Pass är alltid kolumner, aldrig Hela dagen (`…|dag`). "Hela dagen" i
+  passkortet lägger till dagens alla kolumner (14.3).
+- Gränser i `sanitizeProjects`: högst 30 projekt, 20 regler per projekt,
+  200 nycklar i `added` och `removed` var, namn 40 tecken, regeltext 40
+  tecken. Okända regler, tomma klasser och nycklar som inte är
+  `sessionKey`-form släpps. `first` och `last` byts om de står i fel
+  ordning. En klass som inte längre har något ark ligger kvar (den kan komma
+  tillbaka).
+- `id` skapas med samma hjälp som indelningarna (`newTemplateId` i
+  `narvaroTemplates.ts`; flytta den till en gemensam plats om importen blir
+  cirkulär).
+
+### 11.2 Ett eget dokument `projekt`
+
+`NarvaroData` får `projects: Project[]`. De sparas krypterade i ett **eget
+dokument med nyckeln `projekt`** (`PROJEKT_KEY` i `narvaroDocs.ts`), av samma
+skäl som `grupper` ([narvaro-sparade-grupper.md](narvaro-sparade-grupper.md),
+avsnitt 3.2):
+
+- Ett projekt går över flera veckor och ska ligga kvar efter gallringen.
+  Fasta dokument gallras inte.
+- Inte i `grupper`: en flik med äldre kod läser `grupper` med
+  `sanitizeGrupperDoc`, som bara behåller `templates`. Ändrar den fliken en
+  indelning skrivs dokumentet om utan projekten. Ett okänt dokument rör den
+  äldre koden inte alls (`enterReady` hoppar över okända nycklar, och
+  `documentsToSave` lägger bara till veckor).
+- Ingen 409 mellan en indelning på en enhet och ett projekt på en annan.
+
+Ändringar:
+
+- `emptyData`, `mergeWeeks` (ny parameter `projects`), `enterReady` (läser
+  `PROJEKT_KEY` med `sanitizeProjektDoc`), `mergeLegacy` (behåller
+  serverns projekt).
+- `documentsToSave` lägger bara med `projekt` när det finns minst ett projekt
+  eller dokumentet redan finns (`knownKeys`), som `grupper`. Tas det sista
+  bort sparas `{ projects: [] }`.
+- `renameClass` byter klassen i projektens `classes`, i värdena i `added`
+  och `removed` och i nycklarna i `templates` (`renameProjectsClass`).
+- **Gallring**: `pruneProjects(projects, now)` tar bort nycklar i `added` och
+  `removed` vars vecka är gallrad (`isExpiredWeek(weekOfSession(k))`).
+  Körs i `documentsToSave`, så att det inte ligger kvar datum för gallrade
+  pass. Projektet själv, regler och period ligger kvar (beslut 8).
+- 409 på `projekt` hanteras som på de andra dokumenten. Redigeringen (14.2)
+  är öppen tills `statusOf(PROJEKT_KEY)` är `saved`, som indelningarnas.
+
+Storlek: 30 projekt med 200 klickade pass är några tiotal kB, under
+`MAX_PAYLOAD_BYTES` (256 kB). Dokumentet räknas in i `MAX_DOCUMENTS_PER_USER =
+80` (53 veckor + `keyinfo`, `settings`, `grupper` och `projekt`).
+
+### 11.3 Backend (steg 0)
+
+I `drive_c_backend`:
+
+- `FIXED_KEYS = ('keyinfo', 'settings', 'grupper', 'projekt')` i
+  `api/narvaro_routes.py`, och modulens docstring och kommentaren vid
+  `MAX_DOCUMENTS_PER_USER`.
+- Test som för `grupper` (`test_grupper_is_a_fixed_document_that_is_never_purged`
+  i `tests/test_narvaro.py`): skapas, uppdateras med version, gallras inte.
+- Ingen migration: `doc_key` är text och `week_start` blir `None`.
+- En rad i `DEPLOY.md`: **före frontend**. Ny frontend mot gammal backend
+  fungerar tills någon skapar ett projekt; då svarar backend 400 och
+  sparningen försöker om utan slut (samma läge som `grupper`, se raden
+  2026-11-26).
+- Uppdatera granskningsstatus bara om ett fynd berörs (inget känt).
+
+## 12. Vilka pass som hör till ett projekt
+
+### 12.1 Regeln mot schemat
+
+`ruleMatches(rule, entry)`:
+
+- `time`: `entry.day === rule.day && entry.startTime === rule.start`.
+- `text`: titeln eller `notes` innehåller texten, jämfört med
+  `toLocaleLowerCase('sv')` och `includes`. Det användaren skriver blir aldrig
+  ett reguljärt uttryck (som i `narvaroSearch.ts`).
+
+### 12.2 `projectPasses(project, week)`
+
+```ts
+type WeekInput = {
+  week: string;                         // veckonyckel
+  sheets: Sheets;                       // latestSheets för veckan
+  classNames: string[];                 // alla klasser med namn
+  weekEntries: ScheduledEntry[] | null; // null: schemat saknas eller är inte inläst
+};
+type ProjectPass = { key: string; day: string; pass: string; klass: string; via: 'rule' | 'added' };
+export function projectPasses(project: Project, input: WeekInput): ProjectPass[];
+```
+
+För varje klass i `project.classes` som har ett ark:
+
+1. `table = combineSheets(sheets, [klass])`. Nyckeln räknas med
+   `sessionKey(table, day, col.id, weekMonday(week))`. Kolumnens bokstav är
+   densamma i alla klassers ark (`combineSheets` parar efter index), så
+   samma pass har samma nyckel i alla klasser.
+2. **Regler** (bara när veckan ligger inom `first`–`last` och `weekEntries`
+   inte är `null`): för varje kolumn, `entriesForColumn(col, dayCols,
+   dayEntries)`, sedan `entriesForOwner(…, classNames, [klass])` (som inte tar
+   med pass som namnger en annan känd klass). Kolumnen hör till projektet om
+   något av dem matchar någon regel. En heldag i schemat täcker alla dagens
+   kolumner (`coveringHalf`), så **varje pass** den dagen kommer med.
+3. **Klickade**: nycklarna i `added` för veckan, för klassen, om kolumnen
+   finns i arket. Gäller också utanför perioden.
+4. **Borttagna**: nyckel och klass i `removed` tas bort, oavsett hur passet
+   kom med.
+
+Resultatet sorteras på datum och kolumn.
+
+### 12.3 Klasser utan ark och veckor utan schema
+
+- En klass utan ark en vecka använder sitt senaste ark (`latestSheets`), som
+  sidan i övrigt. Exporten säger redan "Närvaro enligt arket från v. X".
+- Utan schema (eller innan veckans schema lästs in) ger reglerna inget.
+  Klickade pass gäller ändå (beslut 8).
+- Projektvyn och exporten läser in veckornas scheman med `ensureWeek` för
+  varje vecka i perioden, och visar "Läser in schemat för v. 46" tills de
+  finns.
+
+### 12.4 Uppslag
+
+```ts
+/** Passnyckel till projektens träffar: projektets id och klasserna. */
+export type ProjectIndex = Map<string, { id: string; classes: string[] }[]>;
+export function projectIndex(projects: Project[], weeks: WeekInput[]): ProjectIndex;
+/** Projekten för passet och de visade klasserna, i projektens startordning. */
+export function projectsAt(index: ProjectIndex, key: string, classes: readonly string[]): string[];
+/** Klasserna som hör ihop i passet: alla träffade (ihop) eller klassen (var för sig). */
+export function projectUnit(project: Project, hit: string[], klass?: string): string[];
+```
+
+Projektens startordning är `first`, sedan `updatedAt`. Flera projekt på samma
+pass ger flera träffar (avsnitt 9).
+
+### 12.5 Klassen när ett projektpass öppnas
+
+`projectClasses({ project, hit, chosen, ownerOfClass })`:
+
+- Ihop: `hit` (de av projektets klasser som har passet).
+- Var för sig: den klass i `hit` vars schemapass namnger användaren
+  (`ownerOfClass(klass) === 'mine'`, med `scheduleOwner` per klass), annars
+  den första i `hit` som finns i `chosen`, annars den första i `hit`.
+
+### 12.6 Testfall (`narvaroProjects.test.ts`)
+
+- Tidsregeln träffar måndagens 08:30-pass för Oliv men inte Rosas pass som
+  börjar 10:00.
+- Textregeln träffar "Dockteater" i Innehåll och i titeln, inte "docka".
+  `Historia: x` och `.*` söks som text.
+- En heldag i schemat ("Dockteater" 08:30–15:00) ger alla dagens kolumner
+  som var sitt pass.
+- Ett pass som namnger en annan klass ("Tema Rosa") tas inte med för Oliv.
+- Utan schema ger reglerna inget, men klickade pass kommer med.
+- Utanför perioden ger reglerna inget, men klickade pass kommer med.
+- `removed` tar bort ett regelpass för en klass men inte för den andra.
+- Ihop: `projectUnit` ger alla klasser som har passet. Var för sig: klassen.
+- `projectClasses`: ditt namn i Rosas pass ger Rosa; utan namn den som
+  valdes senast.
+- `sanitizeProjects`: skräp, fel ordning på veckorna, för många projekt,
+  regler och nycklar, tom klass.
+- `pruneProjects` tar bort gallrade nycklar och behåller projektet.
+- `renameProjectsClass` byter klassen i `classes`, `added`, `removed` och i
+  `templates` nycklar (även i `Oliv+Rosa`, med ny sortering).
+- `documentsToSave` (i `narvaroDocs.test.ts`): `projekt` skickas tomt när det
+  sista projektet tagits bort och dokumentet är känt, och inte alls när det
+  aldrig funnits.
+
+## 13. Grupperna
+
+### 13.1 Lånade grupper
+
+Projektets indelning **skrivs inte** in i passet när passet visas. Sidan
+räknar fram den varje gång, och den sparas först när användaren ändrar något
+i passets grupper. Annars sparar varje enhet som visar passet, det kan ge 409,
+och veckodokumentet växer av pass som ingen rört.
+
+```ts
+/** Passets grupper: de sparade, annars projektets indelning lagd på passets elever. */
+export function effectiveGroups(input: {
+  stored: PassGroups | undefined;
+  unit: string[];                 // klasserna som visas, sorterade som i groupsKey
+  projects: Project[];            // projekten för passet, i startordning
+  templates: GroupTemplate[];
+  people: AttendancePerson[];     // combineSheets(sheets, unit).people
+}): { pass: PassGroups | null; borrowed: boolean; project?: string };
+```
+
+- Lånade grupper gäller bara när de visade klasserna är projektets enhet
+  (`unit` = nyckeln i `project.templates`). Visas andra klasser lånas inget.
+- Var för sig: indelningen läggs på klass för klass, med
+  `combineSheets(sheets, [klass]).people`. Aldrig alla klasser med en
+  indelning per klass, eftersom matchningen på bara namnet (varv 2 i
+  `applyTemplate`) då kan placera en elev i fel klass.
+- Det lånade passet har `from` satt (från `applyTemplate`), så "Från:
+  Labbgrupper", Uppdatera indelningen och Spara som indelning fungerar som
+  för ett sparat pass.
+- I `Narvaro.tsx` byts `storedPass` mot `effectiveGroups(…).pass` där
+  grupperna läses (`view`, mobilen, `startSaveAs`, `startUpdate`,
+  `groupChoices`). Allt som ändrar grupper (`moveToGroup`, Ny grupp, Ta bort
+  grupp, byte av gruppnamn) utgår från det och sparar resultatet med
+  `saveGroups`. Då sparas passet första gången det ändras.
+- Slumpa grupper och Tomma grupper ersätter de lånade som i dag.
+- Mobilens "Grupper finns för …" (`groupsOptions`) behövs inte för ett
+  projektpass med indelning: passet har redan grupper.
+
+### 13.2 Gränsen på 40
+
+- `PassGroups` får `project?: string`, projektets id, när ett projektpass
+  grupper sparas. `sanitizeGroups` läser fältet (sträng eller utelämnas).
+- `trimSessions(store, max, keep?)`: poster där `keep(value)` är sant räknas
+  inte och tas aldrig bort. `saveGroups` och `applyNow` skickar
+  `keep: g => !!g.project`.
+- Projektpassen gallras ändå med sin vecka.
+- En äldre flik som sparar veckan tappar `project` (sanitize släpper okända
+  fält). Passet kan då rensas bland de 40. Godtas, som när `passNames` kom.
+
+### 13.3 Grupperna i exporten och projektvyn
+
+`withProjectGroups(groups, passes, projects, templates, sheetsByWeek)` ger
+`groups` med de lånade grupperna tillagda för projektpass som saknar sparade.
+Exporten och projektvyn får den i stället för `data.groups`. Exportens
+`unitsFor` ändras inte.
+
+### 13.4 Testfall
+
+- Ett projektpass utan sparade grupper får indelningen, med de närvarande i
+  sina grupper och `borrowed: true`.
+- Ett sparat pass vinner över indelningen.
+- Var för sig: två klasser med var sin indelning, och en elev med samma namn
+  i båda klasserna hamnar i sin egen klass grupp.
+- Andra klasser än projektets enhet: inget lånas.
+- `trimSessions` med `keep`: projektpass räknas inte och tas inte bort.
+- `sanitizeGroups`: `project` läses; ett gammalt pass utan fältet som förut.
+- `withProjectGroups` lägger till lånade grupper och rör inte sparade.
+
+## 14. Skapa och ändra projekt (datorn)
+
+### 14.1 Listan
+
+Knappen **Projekt** i sidhuvudet, bredvid Veckans ark och Exportera, öppnar
+`NarvaroProjects.tsx`. Vyn tar gruppdelens plats som Hantera indelningar
+(`NarvaroTemplates.tsx`) och ritas oberoende av passet. Den är inte en
+dialog ovanpå sidan.
+
+- Tre rubriker: **Pågår**, **Kommande** och **Avslutade**, efter perioden och
+  dagens vecka.
+- En rad per projekt: namn, klasser, "ihop" eller "var för sig", "v. 45–49",
+  antal pass hittills (enligt de inlästa veckorna). Avslutade projekt vars
+  veckor gallrats får "Veckorna är gallrade".
+- Knappar: **Öppna** (15.3), **Följ** (17), **Exportera** (16), **Ändra**,
+  **Kopiera** (ett nytt projekt med samma inställningar, utan klickade och
+  borttagna pass), **Ta bort** (med fråga).
+- **Nytt projekt** överst.
+
+### 14.2 Redigeringen
+
+1. **Namn**.
+2. **Klasser**: samma knappar som `NarvaroClassPicker`. **Ihop** / **Var
+   för sig**.
+3. **Veckor**: första och sista vecka, två listor med veckor från fyra veckor
+   bakåt till 40 veckor framåt. Veckor med ark är markerade.
+4. **Pass**:
+   - **Veckodag och tid**: dag (`PLANNER_DAYS`) och tid. Tiderna föreslås ur
+     schemapassen för projektets klasser den dagen i de inlästa veckorna, och
+     en egen tid kan skrivas (`HH:MM`).
+   - **Text i schemat**: ett fält.
+   - Under reglerna visas **passen som de hittar**, vecka för vecka: datum,
+     tid, schemats titel, klass, och om passet kom med av en regel eller
+     klickades in. En ruta per pass att kryssa ur (`removed`) och kryssa i
+     igen. Veckor utan schema står med texten "Inget schema för veckan".
+5. **Grupper**: ingen, eller en indelning. Ihop: en lista med indelningarna.
+   Var för sig: en lista per klass. **Ny indelning…** öppnar Hantera
+   indelningar och kommer tillbaka.
+6. **Spara** och **Avbryt**. Redigeringen ändrar en kopia, som
+   indelningarnas. Efter Spara är den öppen tills `projekt` är sparat.
+
+### 14.3 Passkortet
+
+`NarvaroProjectButton.tsx` bredvid Inte mitt pass / Mitt pass:
+
+- Hör passet till projekt visas namnen ("Dockteater").
+- Menyn: **Lägg till i** ett projekt som pågår eller är kommande och har
+  någon av de visade klasserna, **Lägg till hela dagen i**, och **Ta bort ur**
+  för projekten passet hör till. Ändringen gäller de visade klasserna som
+  finns i projektet.
+- Ta bort ur ett pass som en regel tagit med skriver `removed`. Ta bort ett
+  klickat pass tar bort det ur `added`. Lägg till ett borttaget regelpass
+  tar bort det ur `removed`.
+- Radix-fällan från indelningarna: en dialog som öppnas från en
+  `DropdownMenu` kräver `modal={false}` på menyn.
+
+## 15. Kartan, det öppnade projektet och mobilen
+
+### 15.1 Rutorna
+
+`WeekMapInput` får `projectsAt?: (key: string, classes: string[]) => string[]`,
+och `WeekMapCell` får `projects: string[]` (projektens id). Komponenten slår
+upp namnen. En ruta med projekt får projektets namn under titeln, och första
+namnet + "+1" när det är flera.
+
+### 15.2 Heldagar
+
+`weekMapDays` slår i dag ihop kolumner i följd vars enda schemapass är samma
+heldagspass till en ruta som väljer Hela dagen. **En kolumn som är ett
+projektpass slås inte ihop** (beslut 8: en ruta per pass). Andra heldagar
+ritas som i dag.
+
+### 15.3 Öppnat projekt
+
+- Ett öppnat projekt sparas per enhet i `narvaro.openProject.v1` (projektets
+  id eller tomt) med `usePersistentState` och `sanitizeOpenProject` (ett id som
+  inte finns blir tomt).
+- **Öppna** i listan öppnar projektet och visar dagens vecka om den ligger i
+  perioden, annars projektets första vecka med ark.
+- Med öppnat projekt:
+  - Kartans huvud visar **Projekt: Dockteater ✕** i stället för reglaget Mina
+    pass / Alla. ✕ stänger projektet och reglaget kommer tillbaka.
+  - Kartan räknas på **projektets klasser**, oavsett sidans klassval, så att
+    alla projektets pass syns även när passet visar en klass i taget.
+  - Rutor som inte hör till projektet döljs, som andras pass i Mina pass:
+    `visibleCells(days, { project: id })`. Raden under rutnätet säger "12
+    pass utanför projektet dolda · Visa alla".
+  - ‹ › går mellan projektets pass.
+  - Utanför perioden: "Projektet pågår v. 45–49".
+- Utan öppnat projekt fungerar Mina pass / Alla som i dag. Ett projektpass
+  som är andras döljs i Mina pass.
+
+### 15.4 Att öppna ett projektpass
+
+`pickPass` får rutan. Hör den till ett projekt (det öppnade först, annars
+det första i `cell.projects`):
+
+1. `setChosen(projectClasses(…))` (12.5).
+2. `setMode('groups')` och på mobilen `setMobileView('groups')`.
+3. Rubriken får projektets namn först: "Dockteater · Tisdag 24/11 ·
+   10.00-11.30". Namnet sparas inte i `SessionNotes.label`; projektets namn
+   kan ändras.
+
+Det sker bara när användaren väljer en projektruta, inte när sidan startar
+eller när ett annat pass väljs.
+
+### 15.5 Mobilen
+
+- Passvalet (`pickerOpen`) får raden **Projekt** med de projekt som pågår.
+  Ett tryck öppnar projektet, ett tryck till stänger det.
+- Med öppnat projekt visar `NarvaroPassChips` projektets pass och chippet
+  **Alla**. Ett projektpass öppnas som i 15.4.
+- Mobilen skapar och ändrar inte projekt.
+
+### 15.6 Testfall (`narvaroWeekMap.test.ts`)
+
+- `projects` sätts på rätt rutor för de valda klasserna.
+- En heldag som är projektpass blir en ruta per kolumn; en annan heldag
+  slås ihop som förut.
+- `visibleCells` med projekt döljer rutor utanför projektet och räknar dem.
+- `adjacentPass` går bara mellan synliga rutor (finns redan, test med
+  projekt).
+
+## 16. Exporten
+
+### 16.1 Pass utan noteringar
+
+`ExportInput` får
+
+```ts
+/** Pass som ska med även utan noteringar, med klasserna. */
+extra?: ReadonlyArray<{ key: string; classes: string[] }>;
+/** Projektens namn för ett pass och dess klasser. */
+projectsOf?: (key: string, classes: readonly string[]) => string[];
+```
+
+- `sessionsOfWeek` tar med nycklarna i `extra` för veckan, också utan
+  noteringar.
+- I `weekBlocks` blir styckets klasser noteringarnas klasser och `extra`s
+  klasser (de som är valda). Ett stycke **utan noteringar** kommer bara med
+  om någon är kryssad i arket eller tillagd för hand (`marked` eller
+  `added`), alltså när närvaron är tagen (beslut 8).
+- Ett sådant stycke skriver alla närvarande utan noteringar, som exporten
+  redan gör för elever utan notering.
+- Dialogen bygger `extra` av projektens pass (`projectPasses` för varje vecka
+  och projekt) och `groups` med `withProjectGroups` (13.3).
+
+### 16.2 Projektets namn
+
+- Texten: raden under rubriken får "Projekt: Dockteater".
+- `ExportItem` får `projects: string[]`.
+- Excel: kolumnen **Projekt** efter Mitt pass, namnen med " / " emellan.
+  Samordnas med `narvaro-excel-v2.md` (avsnitt 7).
+
+### 16.3 Sökningen och dialogen
+
+- `narvaroSearch.ts`: ny nyckel `projekt:` i `FILTER_KEYS`, som jämför med
+  `item.projects` (delsträng, utan hänsyn till versaler). Förslaget
+  `projekt:` läggs till under sökrutan.
+- Med `projekt:` i sökningen gäller inte "Bara mina pass", och dialogen
+  säger "Bara mina pass gäller inte projekt".
+- Veckorna i listan: veckor med noteringar (som i dag) och veckor med
+  projektpass. Scheman läses in med `ensureWeek` som i dag.
+- **Exportera** i projektlistan öppnar dialogen med `projekt: "Dockteater"`
+  i sökrutan och alla synliga pass markerade.
+
+### 16.4 Testfall (`narvaroExport.test.ts`, `narvaroSearch.test.ts`)
+
+- Ett pass i `extra` utan noteringar men med kryss kommer med, med alla
+  närvarande.
+- Ett pass i `extra` utan kryss och utan tillagda kommer inte med.
+- `extra` och noteringar för samma pass ger ett stycke, inte två.
+- Projektets namn står i texten, i `exportItems` och i Excel-kolumnen.
+- `projekt: dock` hittar Dockteatern; `projekt: "en öde ö"` med citattecken.
+- Lånade grupper i exporten: stycket skrivs grupp för grupp.
+
+## 17. Följa en elev och en grupp
+
+### 17.1 Logiken (`utils/narvaroProjectFollow.ts`)
+
+```ts
+type FollowPass = {
+  key: string; week: string; date: string; day: string;
+  title: string;        // schemats titel och Innehåll, annars arkets passtext
+  classes: string[];
+  present: Set<string>; // basnamn + klass, se nedan
+  notes: SessionNotes | undefined;
+  groups: PassGroups | null; // sparade eller lånade
+};
+export function followPasses(input: { project; weeks: WeekInput[]; notes; groups; templates }): FollowPass[];
+export function studentTrail(passes: FollowPass[], student: { name: string; klass: string }): StudentRow[];
+export function groupTrail(passes: FollowPass[], template: GroupTemplate, group: number): GroupRow[];
+export function followText(rows: StudentRow[] | GroupRow[], stamps: Stamp[]): string;
+```
+
+- En elev känns igen genom veckorna med **basnamn och klass** (`baseName`
+  och `klass` som i `narvaroTemplates.ts`), inte med namnet sidan visar.
+  "Ali (Rosa)" en vecka och "Ali" en annan är samma elev.
+- `studentTrail`: en rad per projektpass: datum, titel, **närvarande**,
+  **frånvarande** eller **inte i passet** (eleven finns inte i passets
+  klasser), stämplar och notering.
+- `groupTrail`: en rad per projektpass med gruppens medlemmar enligt
+  indelningen och, för var och en, närvaro, stämplar och notering. Har
+  passet egna sparade grupper som skiljer sig, används passets grupp med
+  samma plats och samma namn, och raden säger "Ändrad i passet".
+- `followText` ger samma rader som text att kopiera till Google Dokument.
+
+### 17.2 Vyn (`NarvaroProjectFollow.tsx`)
+
+Öppnas med **Följ** i projektlistan, på datorn, i samma plats som listan.
+
+- Överst: **Elev** eller **Grupp**. Elev: en lista med projektets elever
+  (från klassernas senaste ark), sökbar. Grupp: indelningens grupper (var för
+  sig: klass först).
+- Raderna pass för pass, äldst först, med summa överst: "Närvarande 9 av 11
+  pass".
+- **Kopiera** ger `followText`.
+- Innan veckornas scheman lästs in visas raderna med arkets tid, och titlarna
+  kommer när schemat kommer.
+
+### 17.3 Testfall (`narvaroProjectFollow.test.ts`)
+
+- En elev som heter "Ali (Rosa)" en vecka och "Ali" en annan följs genom
+  båda.
+- Närvarande, frånvarande och inte i passet.
+- `groupTrail` med lånade grupper, och med ett pass där gruppen ändrats.
+- Var för sig: en grupp ur Rosas indelning tar inte med Olivs pass.
+- `followText` har en rad per pass och stämplarnas namn.
+
+## 18. Kopplingen i sidan (`hooks/useNarvaroProjects.ts`)
+
+Hooken håller det som rör projekt, så att `Narvaro.tsx` bara får några rader:
+
+- `openProject`, `setOpenProject` (`narvaro.openProject.v1`).
+- `index` för den visade veckan (`projectIndex` med `shownSchedule`), och
+  `projectsAt` till kartan.
+- `effective` för passet (13.1) och `saveGroups` med `keep` (13.2).
+- `openPass(cell)` som väljer klasser och läge (15.4).
+- `exportExtras(weeks)` till exportdialogen (16.1).
+
+Den testas med en egen `renderHook` och `// @vitest-environment jsdom` som
+`usePlannerSync.test.ts`: att ett öppnat projekt som tagits bort blir tomt,
+och att `openPass` väljer projektets klasser.
+
+## 19. Steg
+
+Varje steg avslutas med `pnpm exec tsc --noEmit`, `pnpm lint`, `pnpm test`
+och `pnpm build`. Bocka av steget här och uppdatera raden i
+`docs/plans/README.md` i samma PR. Avvikelser skrivs i avsnitt 20.
+
+- [ ] **0. Backend.** `projekt` i `FIXED_KEYS`, test och rad i `DEPLOY.md`
+  (11.3). Ut före steg 2.
+- [ ] **1. Modellen och reglerna.** `narvaroProjects.ts` med typer,
+  `sanitizeProjects`, `projectPasses`, `projectIndex`, `projectsAt`,
+  `projectUnit`, `projectClasses`, `pruneProjects`, `renameProjectsClass`,
+  med test (12.6).
+- [ ] **2. Sparningen.** `PROJEKT_KEY`, `NarvaroData.projects`,
+  `documentsToSave`, `enterReady`, `renameClass`, med test.
+- [ ] **3. Grupperna.** `effectiveGroups`, `withProjectGroups`,
+  `PassGroups.project`, `trimSessions` med `keep`, kopplingen i
+  `Narvaro.tsx` och mobilen, med test (13.4).
+- [ ] **4. Skapa och ändra.** `NarvaroProjects.tsx`, knappen Projekt,
+  `NarvaroProjectButton.tsx`.
+- [ ] **5. Kartan och det öppnade projektet.** `projects` i rutorna,
+  heldagarna, `narvaro.openProject.v1`, `visibleCells` med projekt,
+  `openPass`, mobilens passval och passchip, med test (15.6).
+- [ ] **6. Exporten.** `extra`, `projectsOf`, kolumnen Projekt, `projekt:`
+  och Exportera från listan, med test (16.4).
+- [ ] **7. Följa elev och grupp.** `narvaroProjectFollow.ts` med test och
+  `NarvaroProjectFollow.tsx`.
+
+Steg 1–3 kan bli en PR, 4–5 en och 6–7 en. Steg 4 går att prova först när
+steg 0 är ute.
+
+## 20. Prov i webbläsaren
+
+Mot riktig backend, i Neo och Kronberg, på 1440 och 1024 px och i
+mobilläget.
+
+1. Skapa Historia: Oliv och Rosa, var för sig, v. 45–49, regeln måndag 08:30.
+   Listan under reglerna visar fem måndagar per klass. Kryssa ur en.
+2. Skapa Dockteater: Rosa, Grund och Oliv, ihop, regeln text "Dockteater",
+   en indelning. En heldag i schemat ger en ruta per pass i kartan.
+3. Öppna Dockteater: kartan visar projektets pass, även andras, och döljer
+   resten. ✕ ger Mina pass tillbaka, och andras dockteaterpass döljs.
+4. Välj ett dockteaterpass: alla tre klasserna visas, läget är Grupper,
+   indelningen syns och rubriken börjar med "Dockteater". Ladda om: passet
+   har inte sparats. Flytta en elev: passet sparas.
+5. Historia, måndag med båda klasserna: klassen där ditt namn står visas.
+6. Passkortet: Lägg till ett extrapass i Historia, Ta bort ur, Lägg till hela
+   dagen.
+7. Exportera Dockteater: andras pass med kryss kommer med utan noteringar,
+   med "Projekt: Dockteater". Ett pass utan kryss kommer inte med. Excel har
+   kolumnen Projekt.
+8. Följ en elev i Dockteatern: närvaro och noteringar pass för pass,
+   Kopiera ger texten. Följ en grupp.
+9. Mobilen: öppna Dockteater i passvalet, passchippen visar projektets pass,
+   ett pass öppnas i Grupper.
+10. En äldre flik (före steg 2) ändrar en stämpel: projekten finns kvar.
+
+## 21. Avvikelser från planen
+
+Skrivs av sessionen som bygger stegen.
