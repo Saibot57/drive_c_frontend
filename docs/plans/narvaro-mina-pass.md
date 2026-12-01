@@ -2,7 +2,7 @@
 
 Status: Pågår
 
-Läget 2026-12-01: alla steg 1–5 är byggda. Kvar är proven i avsnitt 8 mot
+Läget 2026-12-01: alla steg 1–5 är byggda (#299). Kvar är proven i avsnitt 8 mot
 riktig backend. Avvikelserna står i avsnitt 10.
 
 Skriven 2026-12-01 efter en intervju med Tobias och en genomgång av hans
