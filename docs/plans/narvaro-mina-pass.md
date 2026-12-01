@@ -297,7 +297,7 @@ rubriken så att "hela dagen" inte syns. Oliv och Rosa visades tillsammans,
 så det blev ett pass som exporten delade på klasserna. Tobias minns inte
 hur det gick till, så orsaken är inte bekräftad.
 
-Rättat samma dag:
+Rättat samma dag (#300):
 
 - [x] `defaultPass` väljer aldrig Hela dagen när dagen har pass: det som
   pågår, annars i dag nästa pass efter tid, annars sista med kryss,
@@ -349,7 +349,7 @@ Skrivs av sessionen som bygger stegen.
   finns i listan. "Markera alla som visas" blir "Avmarkera alla som visas"
   när alla är markerade. Alla markerade pass exporteras, också de som
   sökningen döljer; raden säger "varav N dolda av sökningen" och har
-  **Avmarkera de dolda** (rättat 2026-12-01 efter Codex granskning av #299;
+  **Avmarkera de dolda** (rättat 2026-12-01 i #300 efter Codex granskning av #299;
   först exporterades bara de som syntes, och dolda markeringar föll bort
   tyst).
 - Sökningen: `stämpel:` med flera ord kräver citattecken
