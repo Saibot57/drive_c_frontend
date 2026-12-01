@@ -9,7 +9,9 @@ import { MineFilter, Owner, shownAsMine } from '@/utils/narvaroMine';
 /**
  * Dag- och Pass-chippen. På datorn väljs passet i veckokartan; mobilläget
  * behåller chippen i sitt passval. I läget Mina pass visas bara
- * användarens pass och chippet Alla (docs/plans/narvaro-mina-pass.md).
+ * användarens pass och chippet Alla (docs/plans/narvaro-mina-pass.md). Med
+ * ett öppnat projekt visas projektets pass och chippet Stäng projektet
+ * (docs/plans/narvaro-projekt.md, 15.5).
  */
 
 export function ChipRow({ label, children }: { label: string; children: React.ReactNode }) {
@@ -36,11 +38,18 @@ type Props = {
   ownerOf?: (col: AttendanceColumn) => Owner;
   filter?: MineFilter;
   onFilter?: (filter: MineFilter) => void;
+  /** Hör kolumnen till det öppnade projektet? Finns det visas bara projektets pass. */
+  projectOf?: (col: AttendanceColumn) => boolean;
+  onCloseProject?: () => void;
 };
 
-export function NarvaroPassChips({ days, day, onDay, cols, pass, onPass, hasMarks, naming, ownerOf, filter, onFilter }: Props) {
-  const filtering = !!ownerOf && filter === 'mine';
-  const shown = filtering ? cols.filter(c => c.id === pass || shownAsMine(ownerOf(c))) : cols;
+export function NarvaroPassChips({
+  days, day, onDay, cols, pass, onPass, hasMarks, naming, ownerOf, filter, onFilter, projectOf, onCloseProject,
+}: Props) {
+  const filtering = !projectOf && !!ownerOf && filter === 'mine';
+  const shown = projectOf
+    ? cols.filter(c => c.id === pass || projectOf(c))
+    : filtering ? cols.filter(c => c.id === pass || shownAsMine(ownerOf!(c))) : cols;
   const hidden = cols.length - shown.length;
   return (
     <>
@@ -71,7 +80,12 @@ export function NarvaroPassChips({ days, day, onDay, cols, pass, onPass, hasMark
             </button>
           );
         })}
-        {ownerOf && onFilter && (hidden > 0 || filter === 'all') && (
+        {projectOf && onCloseProject && (
+          <button type="button" className={cn(chip(false), 'border-dashed')} onClick={onCloseProject} title="Visa pass utanför projektet">
+            Stäng projektet{hidden > 0 && ` (+${hidden})`}
+          </button>
+        )}
+        {!projectOf && ownerOf && onFilter && (hidden > 0 || filter === 'all') && (
           <button
             type="button"
             className={cn(chip(false), 'border-dashed')}

@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Layers, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { chip } from '@/components/narvaro/chip';
 import { ScheduleNamePicker } from '@/components/narvaro/NarvaroScheduleLine';
@@ -16,7 +16,8 @@ import { MapWeek, WeekMapCell, WeekMapDay, WeekMapMode, isCellSelected } from '@
  * Hopfälld visar den bara den valda dagen. Logiken finns i
  * `utils/narvaroWeekMap.ts`; se docs/plans/narvaro-veckokarta.md. Läget
  * Mina pass döljer andras pass (docs/plans/narvaro-mina-pass.md); sidan
- * skickar in de rutor som ska synas.
+ * skickar in de rutor som ska synas. Med ett öppnat projekt visar kartan
+ * projektets pass i stället (docs/plans/narvaro-projekt.md, avsnitt 15).
  */
 
 type Props = {
@@ -47,8 +48,12 @@ type Props = {
   /** Mina pass eller alla. Saknas det visas inget reglage. */
   filter?: MineFilter;
   onFilter?: (filter: MineFilter) => void;
-  /** Antal rutor som döljs i läget Mina pass. */
+  /** Antal rutor som döljs i läget Mina pass eller utanför det öppnade projektet. */
   hidden?: number;
+  /** Projektens namn, för namnet på projektpassens rutor. */
+  projectNames?: Record<string, string>;
+  /** Det öppnade projektet. Ersätter reglaget Mina pass / Alla. */
+  project?: { name: string; period: string; inPeriod: boolean; onClose: () => void };
 };
 
 const shortDay = (day: string) => day.slice(0, 3);
@@ -57,8 +62,15 @@ const weekNumber = (weekKey: string) => weekKey.slice(-2).replace(/^0/, '');
 const CELL_MIN_H = 64;
 const CELL_GAP = 8;
 
-function Cell({ cell, selected, onClick, tall }: { cell: WeekMapCell; selected: boolean; onClick: () => void; tall: boolean }) {
+function Cell({ cell, selected, onClick, tall, projectNames }: {
+  cell: WeekMapCell;
+  selected: boolean;
+  onClick: () => void;
+  tall: boolean;
+  projectNames?: Record<string, string>;
+}) {
   const span = cell.columns.length;
+  const projects = cell.projects.map(id => projectNames?.[id]).filter(Boolean);
   const who = [cell.teachers.join(', '), cell.more ? `+${cell.more} pass` : ''].filter(Boolean).join(', ');
   return (
     <button
@@ -79,6 +91,12 @@ function Cell({ cell, selected, onClick, tall }: { cell: WeekMapCell; selected: 
       <span className={cn('text-xs', selected ? 'text-ui-paper opacity-80' : 'text-ui-muted')}>
         {[who, `${cell.present} närv.`].filter(Boolean).join(' · ')}
       </span>
+      {projects.length > 0 && (
+        <span className="inline-flex items-center gap-1 text-2xs font-semibold">
+          <Layers size={11} aria-hidden />
+          {projects[0]}{projects.length > 1 && ` +${projects.length - 1}`}
+        </span>
+      )}
       {cell.overridden && (
         <span className={cn('text-2xs italic', selected ? 'text-ui-paper opacity-80' : 'text-ui-muted')}>
           {cell.owner === 'mine' ? 'Ditt, ändrat av dig' : 'Inte ditt, ändrat av dig'}
@@ -97,9 +115,17 @@ function Cell({ cell, selected, onClick, tall }: { cell: WeekMapCell; selected: 
 
 export function NarvaroWeekMap({
   days, day, pass, onPick, onDay, mode, onMode, title, weeks, shownWeek, onWeek, onStepWeek, notice,
-  classChips, myName, teacherNames, onChooseName, hasSchedule, filter, onFilter, hidden = 0,
+  classChips, myName, teacherNames, onChooseName, hasSchedule, filter, onFilter, hidden = 0, projectNames, project,
 }: Props) {
-  const filterToggle = filter && onFilter && (
+  const projectChip = project && (
+    <span className="inline-flex items-center gap-1.5 rounded-ui-sm border-frame border-ui-line bg-ui-ink px-2.5 py-1 text-xs font-semibold text-ui-paper">
+      <Layers size={13} aria-hidden /> Projekt: {project.name}
+      <button type="button" aria-label="Stäng projektet" title="Stäng projektet" onClick={project.onClose}>
+        <X size={13} />
+      </button>
+    </span>
+  );
+  const filterToggle = project ? projectChip : filter && onFilter && (
     <div className="flex overflow-hidden rounded-ui-sm border-frame border-ui-line" role="group" aria-label="Visa pass">
       {(['mine', 'all'] as const).map(f => (
         <button
@@ -118,7 +144,16 @@ export function NarvaroWeekMap({
       ))}
     </div>
   );
-  const hiddenNote = filter === 'mine' && hidden > 0 && onFilter && (
+  const hiddenNote = project ? (
+    <span className="flex flex-wrap gap-x-2">
+      {!project.inPeriod && <span>Projektet pågår {project.period}.</span>}
+      {hidden > 0 && (
+        <button type="button" className="underline" onClick={project.onClose}>
+          {hidden === 1 ? '1 pass utanför projektet dolt' : `${hidden} pass utanför projektet dolda`} · Stäng projektet
+        </button>
+      )}
+    </span>
+  ) : filter === 'mine' && hidden > 0 && onFilter && (
     <button type="button" className="underline" onClick={() => onFilter('all')}>
       {hidden === 1 ? '1 pass dolt' : `${hidden} pass dolda`} · Visa alla
     </button>
@@ -225,7 +260,14 @@ export function NarvaroWeekMap({
               {dateLabel(current)}
             </button>}
             {current.cells.map(c => (
-              <Cell key={c.columns.join('+')} cell={c} selected={isCellSelected(c, pass)} onClick={() => onPick(current.day, c.pass)} tall={false} />
+              <Cell
+                key={c.columns.join('+')}
+                cell={c}
+                selected={isCellSelected(c, pass)}
+                onClick={() => onPick(current.day, c.pass)}
+                tall={false}
+                projectNames={projectNames}
+              />
             ))}
           </div>
         )}
@@ -265,6 +307,7 @@ export function NarvaroWeekMap({
                   selected={day === d.day && isCellSelected(c, pass)}
                   onClick={() => onPick(d.day, c.pass)}
                   tall
+                  projectNames={projectNames}
                 />
               ))}
             </div>
@@ -274,7 +317,7 @@ export function NarvaroWeekMap({
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ui-muted">
         <span>Fetstil = dina pass. Prick = noteringar. +N = fler pass samtidigt. Streckad = ingen markerad.</span>
         {hiddenNote}
-        {filter === 'mine' && !hasSchedule && <span>Inget schema för veckan. Alla pass visas.</span>}
+        {!project && filter === 'mine' && !hasSchedule && <span>Inget schema för veckan. Alla pass visas.</span>}
         {hasSchedule
           ? <span className="ml-auto"><ScheduleNamePicker label="Du i schemat:" names={teacherNames} value={myName} onChange={onChooseName} /></span>
           : <span className="ml-auto">Veckan har inget schema. Döp veckans schema till &quot;v. NN&quot; i Schema så kopplas det hit.</span>}

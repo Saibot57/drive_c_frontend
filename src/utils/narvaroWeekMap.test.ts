@@ -136,6 +136,37 @@ describe('vems passet är', () => {
   });
 });
 
+describe('projekt i kartan', () => {
+  // Projektet har torsdagens tre första kolumner (studiebesöket).
+  const inProject = (key: string) => /\|Torsdag\|[KLM]$/.test(key);
+  const projectsAt = (key: string) => (inProject(key) ? ['p1'] : []);
+
+  it('rutorna får projekten, och en heldag i projektet blir en ruta per pass', () => {
+    const cells = dayOf(base({ weekEntries: week({ studiebesok: true }), projectsAt }), 'Torsdag').cells;
+    expect(cells.map(c => c.letters)).toEqual(['K', 'L', 'M', 'N']);
+    expect(cells.map(c => c.projects)).toEqual([['p1'], ['p1'], ['p1'], []]);
+    // Varje ruta har sin kolumns tid, inte heldagens start.
+    expect(cells.slice(0, 3).map(c => c.time)).toEqual(['08:30', '10:15', '12:30']);
+    expect(cells[0].title).toBe('Studiebesök i Malmö');
+  });
+
+  it('utan projekt slås heldagen ihop som förut', () => {
+    const cells = dayOf(base({ weekEntries: week({ studiebesok: true }) }), 'Torsdag').cells;
+    expect(cells.map(c => c.letters)).toEqual(['K–M', 'N']);
+    expect(cells[0].projects).toEqual([]);
+  });
+
+  it('ett öppnat projekt döljer pass utanför projektet, också egna, men behåller det valda', () => {
+    const days = weekMapDays(base({ projectsAt }));
+    const shown = visibleCells(days, { project: 'p1' });
+    expect(shown.days.flatMap(d => d.cells).map(c => c.letters)).toEqual(['K', 'L', 'M']);
+    expect(shown.hidden).toBe(days.flatMap(d => d.cells).length - 3);
+    const kept = visibleCells(days, { project: 'p1' }, { day: 'Måndag', pass: days[0].cells[0].pass });
+    expect(kept.days[0].cells).toHaveLength(1);
+    expect(visibleCells(days, { project: 'annat' }).days.flatMap(d => d.cells)).toEqual([]);
+  });
+});
+
 describe('adjacentPass', () => {
   const days = weekMapDays(base({ weekEntries: week({ studiebesok: true }) }));
   const id = (day: string, i: number) => days.find(d => d.day === day)!.cells[i].pass;

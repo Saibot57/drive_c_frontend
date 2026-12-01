@@ -17,7 +17,7 @@
 import { PLANNER_DAYS } from '@/config/plannerConstants';
 import type { Stamp } from '@/utils/narvaro';
 
-export const FILTER_KEYS = ['dag', 'vecka', 'klass', 'lärare', 'elev', 'stämpel', 'tid'] as const;
+export const FILTER_KEYS = ['dag', 'vecka', 'klass', 'lärare', 'elev', 'stämpel', 'tid', 'projekt'] as const;
 export type FilterKey = (typeof FILTER_KEYS)[number];
 
 /** Det sökningen tittar på i en rad. Passar `ExportItem`. */
@@ -33,6 +33,8 @@ export type SearchItem = {
   classes: string[];
   teachers: string[];
   persons: { name: string; tags: string[]; note: string }[];
+  /** Projekten passet hör till (docs/plans/narvaro-projekt.md). */
+  projects?: string[];
 };
 
 /** En del av sökningen, med var den står i texten (för chippen och ✕). */
@@ -54,6 +56,7 @@ export type ParsedQuery = {
   /** Stämplarnas id. */
   stamps: string[];
   times: string[];
+  projects: string[];
   /** Ord och fraser som alla måste finnas, och ord som inte får finnas. */
   words: string[];
   excluded: string[];
@@ -66,7 +69,7 @@ const fold = (s: string) => norm(s).normalize('NFD').replace(/[̀-ͯ]/g, '');
 
 const KEY_BY_FOLDED = new Map<string, FilterKey>(FILTER_KEYS.map(k => [fold(k), k]));
 const KEY_LABEL: Record<FilterKey, string> = {
-  dag: 'Dag', vecka: 'Vecka', klass: 'Klass', lärare: 'Lärare', elev: 'Elev', stämpel: 'Stämpel', tid: 'Tid',
+  dag: 'Dag', vecka: 'Vecka', klass: 'Klass', lärare: 'Lärare', elev: 'Elev', stämpel: 'Stämpel', tid: 'Tid', projekt: 'Projekt',
 };
 
 /**
@@ -127,7 +130,7 @@ const timeFor = (value: string): string | null => {
 /** Läser sökrutan. `stamps` behövs för att känna igen `stämpel:`. */
 export function parseQuery(query: string, stamps: readonly Stamp[] = []): ParsedQuery {
   const out: ParsedQuery = {
-    days: [], weeks: [], classes: [], teachers: [], students: [], stamps: [], times: [], words: [], excluded: [], parts: [],
+    days: [], weeks: [], classes: [], teachers: [], students: [], stamps: [], times: [], projects: [], words: [], excluded: [], parts: [],
   };
   const q = query ?? '';
   let i = 0;
@@ -177,6 +180,7 @@ export function parseQuery(query: string, stamps: readonly Stamp[] = []): Parsed
           case 'klass': out.classes.push(v); good.push(v); break;
           case 'lärare': out.teachers.push(v); good.push(v); break;
           case 'elev': out.students.push(v); good.push(v); break;
+          case 'projekt': out.projects.push(v); good.push(v); break;
         }
       });
       if (good.length) out.parts.push({ kind: 'filter', key, label: `${KEY_LABEL[key]}: ${good.join(', ')}`, start, end });
@@ -221,6 +225,7 @@ export function matchItem(item: SearchItem, q: ParsedQuery): boolean {
     && (!q.weeks.length || q.weeks.some(([a, b]) => weekNo(item.week) >= a && weekNo(item.week) <= b))
     && any(q.classes, v => item.classes.some(k => wildcardIncludes(k, v)))
     && any(q.teachers, v => item.teachers.some(t => wildcardIncludes(t, v)))
+    && any(q.projects, v => (item.projects ?? []).some(p => wildcardIncludes(p, v)))
     && any(q.students, v => noted.some(p => wildcardIncludes(p.name, v)))
     && (!q.stamps.length || item.persons.some(p => p.tags.some(t => q.stamps.includes(t))))
     && any(q.times, t => {
@@ -234,4 +239,4 @@ export function matchItem(item: SearchItem, q: ParsedQuery): boolean {
 }
 
 /** Förslagen under rutan, som lägger in ett filter. */
-export const FILTER_HINTS = ['dag:', 'vecka:', 'klass:', 'stämpel:', 'elev:', 'tid:'] as const;
+export const FILTER_HINTS = ['dag:', 'vecka:', 'klass:', 'stämpel:', 'elev:', 'tid:', 'projekt:'] as const;
