@@ -16,6 +16,7 @@ import { NarvaroTemplates } from '@/components/narvaro/NarvaroTemplates';
 import { NarvaroScheduleLine } from '@/components/narvaro/NarvaroScheduleLine';
 import { NarvaroWeekMap } from '@/components/narvaro/NarvaroWeekMap';
 import { NarvaroOwnerButton } from '@/components/narvaro/NarvaroOwnerButton';
+import { WholeDayBadge, WholeDayWarning } from '@/components/narvaro/NarvaroWholeDay';
 import { ChipRow, NarvaroPassChips } from '@/components/narvaro/NarvaroPassChips';
 import { chip } from '@/components/narvaro/chip';
 import { ClassPicker } from '@/components/narvaro/NarvaroClassPicker';
@@ -66,6 +67,7 @@ import {
   pastePreview,
   randomGroups,
   roster,
+  runningPass,
   selectionForDay,
   sessionKey,
   sessionLabel,
@@ -437,6 +439,15 @@ export default function Narvaro() {
     />
   );
   const colOwner = ownerFn(table, day, selected);
+  // Hela dagen valt medan ett pass pågår: varna, så att noteringarna hamnar på passet.
+  const running = pass === 'day' && !isExample ? runningPass(table, day, viewNow) : null;
+  const runningText = running ? [
+    dayColumns(table, day).find(c => c.id === running)?.pass,
+    shownSchedule
+      ? sortForDisplay(entriesForClasses(entriesForChoice(table, day, running, shownSchedule.entries), classNames, selected), scheduleName.name)[0]?.title
+      : '',
+  ].filter(Boolean).join(' ') : '';
+  const wholeDayWarning = running && <WholeDayWarning running={runningText} onSwitch={() => pickPass(day, running)} />;
 
   const updateSession = (fn: (s: SessionNotes) => SessionNotes) =>
     setNotes({ ...notes, [key]: { ...fn(sess), label } });
@@ -783,11 +794,13 @@ export default function Narvaro() {
             pickerOpen={pickerOpen}
             onTogglePicker={() => setPickerOpen(o => !o)}
             onExit={() => { setMobilePref('off'); setPickerOpen(false); }}
+            wholeDay={pass === 'day'}
             schedule={scheduleEntries && (
               <NarvaroScheduleLine variant="compact" entries={scheduleEntries} myName={scheduleName.name} resolveRoom={schedule.resolveRoom} emptyText={scheduleEmpty} />
             )}
           />
         )}
+        {mobile && wholeDayWarning}
         {sync.saveStatus === 'conflict' && (
           <div role="alert" className="sp-toast flex flex-wrap items-center justify-between gap-3 bg-ui-mark-pink px-4 py-2 text-sm font-semibold text-ui-mark-fg">
             <span>Närvaron har ändrats på en annan enhet. Den senaste ändringen här sparades inte.</span>
@@ -964,6 +977,7 @@ export default function Narvaro() {
               </Button>
               <div className="flex min-w-0 flex-1 flex-col gap-1">
                 <div className="flex flex-wrap items-center gap-2">
+                  {pass === 'day' && <WholeDayBadge />}
                   <h1 className="text-2xl font-bold leading-tight">{label}</h1>
                   {namingControl}
                 </div>
@@ -978,6 +992,7 @@ export default function Narvaro() {
                 <ChevronRight />
               </Button>
             </div>
+            {wholeDayWarning}
             {schoolChips && <ChipRow label="Skola">{schoolChips}</ChipRow>}
           </>)}
 

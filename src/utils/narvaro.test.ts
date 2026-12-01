@@ -13,6 +13,8 @@ import {
   dateForDay,
   defaultDay,
   defaultPass,
+  runningPass,
+  dayColumns,
   gridFromHtml,
   gridFromText,
   groupCount,
@@ -155,6 +157,22 @@ describe('datum och urval', () => {
     const tue = new Date(2026, 10, 3, 8, 25);
     expect(defaultPass(table, 'Tisdag', tue)).toBe('c4');
     expect(defaultPass(table, 'Måndag', WED)).toBe('c3');
+  });
+
+  it('väljer aldrig Hela dagen av sig själv när dagen har pass', () => {
+    const grid = [['', 'Måndag', '', ''], ['', '8.30-9.45', '10.00-11.30', '12.30-14.00']];
+    const empty = parseAttendance([...grid, ['A B', 'FALSE', 'FALSE', 'FALSE']])!;
+    const [c1, c2, c3] = dayColumns(empty, 'Måndag').map(c => c.id);
+    const mon = (h: number, m: number) => new Date(2026, 10, 16, h, m);
+    // Inga kryss än: nästa pass efter tid, annars det senaste som börjat.
+    expect(defaultPass(empty, 'Måndag', mon(7, 50))).toBe(c1);
+    expect(defaultPass(empty, 'Måndag', mon(11, 40))).toBe(c3);
+    expect(defaultPass(empty, 'Måndag', mon(15, 0))).toBe(c3);
+    // En annan dag utan kryss: dagens första pass.
+    expect(defaultPass(empty, 'Måndag', new Date(2026, 10, 17, 9, 0))).toBe(c1);
+    expect(runningPass(empty, 'Måndag', mon(9, 55))).toBe(c2);
+    expect(runningPass(empty, 'Måndag', mon(11, 40))).toBeNull();
+    expect(runningPass(empty, 'Måndag', new Date(2026, 10, 17, 9, 0))).toBeNull();
   });
 
   it('räknar närvarande per pass, klass och tillagda', () => {
