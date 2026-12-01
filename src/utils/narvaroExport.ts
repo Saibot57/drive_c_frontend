@@ -10,7 +10,7 @@
 
 import type { ScheduledEntry } from '@/types/schedule';
 import type { XlsxCell } from '@/utils/xlsx';
-import { timeToMinutes } from '@/utils/scheduleTime';
+import { minutesToTime, timeToMinutes } from '@/utils/scheduleTime';
 import {
   AttendancePerson,
   AttendanceTable,
@@ -18,6 +18,7 @@ import {
   NotesStore,
   PassChoice,
   PassNames,
+  PassOwners,
   PersonNote,
   SessionNotes,
   Stamp,
@@ -33,6 +34,7 @@ import {
 } from '@/utils/narvaro';
 import { Sheets, isWeekKey, latestSheets, weekMonday, weekOfSession } from '@/utils/narvaroDocs';
 import { ScheduleLineParts, entriesForChoice, entriesForClasses, isMine, scheduleLineParts, sortForDisplay } from '@/utils/narvaroSchedule';
+import { Owner, overrideFor, ownerForChoice, passOwner } from '@/utils/narvaroMine';
 
 /** Namn i ett pass som inte finns i något av veckans ark. */
 export const UNKNOWN_CLASS = '\u0000okänd';
@@ -54,6 +56,10 @@ export type ExportInput = {
   resolveRoom?: (title: string, room?: string) => string;
   /** Dagen exporten görs, för raden överst. */
   today: Date;
+  /** Bara de här styckena (`ExportItem.id`). Saknas mängden kommer alla med. */
+  only?: ReadonlySet<string>;
+  /** Användarens rättelser av vems passen är (docs/plans/narvaro-mina-pass.md). */
+  passOwners?: PassOwners;
 };
 
 const classLabel = (klass: string) => (klass === UNKNOWN_CLASS ? 'Okänd klass' : klass || 'Utan klass');
@@ -160,6 +166,8 @@ const entrySpan = (e: ScheduledEntry): [number, number] | null => {
 
 /** Ett stycke i exporten: ett pass för en klass, eller för klasser som delats in i grupper tillsammans. */
 type Block = {
+  /** `${passets nyckel}|${klasserna}`, för urvalet i passlistan. */
+  id: string;
   heading: string;
   /** Schemats rader och raden om ett äldre ark. */
   meta: string[];
@@ -190,6 +198,11 @@ type Block = {
   added: Set<string>;
   /** Klassens senaste ark, när det är en äldre veckas. */
   olderSheet: Map<string, string>;
+  /** Styckets klasser (`UNKNOWN_CLASS` för namn utanför arken). */
+  classes: string[];
+  /** De valda schemapassen för hela stycket. */
+  schedule: ChosenPass[];
+  owner: Owner;
 };
 
 function weekBlocks(weekKey: string, input: ExportInput): Block[] {
@@ -204,6 +217,7 @@ function weekBlocks(weekKey: string, input: ExportInput): Block[] {
   const wanted = new Set(input.classes);
 
   const blocks: Block[] = [];
+  const keep = (b: Block) => !input.only || input.only.has(b.id);
   sessionsOfWeek(weekKey, input.notes, combined).forEach(({ key, day, pass }) => {
     const sess = input.notes[key];
     const parts = byClass(sess, sheets, combined);
@@ -215,11 +229,25 @@ function weekBlocks(weekKey: string, input: ExportInput): Block[] {
       const known = !unit.classes.includes(UNKNOWN_CLASS);
       const name = known ? passNameFor(input.passNames, key, unit.classes) : '';
       // Ett pass vars kolumn inte finns i veckans ark behåller rubriken det sparades med.
-      const heading = pass ? sessionLabel(combined, day, pass, monday, name) : sess.label || key;
+      const label = pass ? sessionLabel(combined, day, pass, monday, name) : sess.label || key;
       const chosen = pass && weekEntries && known
         ? chosenEntries(combined, day, pass, unit.classes, classNames, weekEntries, input.myName)
         : [];
-      const meta = scheduleLines(chosen.map(e => scheduleLineParts(e, input.resolveRoom)));
+      const chosenParts = chosen.map(e => scheduleLineParts(e, input.resolveRoom));
+      // Med schema börjar rubriken med schemats titel och innehåll, och datumet står under.
+      const what = [joinUnique(chosenParts.map(p => p.title), ' / '), joinUnique(chosenParts.map(p => p.notes), ' / ')].filter(Boolean).join(' · ');
+      const heading = what || label;
+      // Ett schemapass: lärare och sal på raden under datumet. Flera: en rad per pass, som förut.
+      const single = chosenParts.length === 1 ? [chosenParts[0].teachers.join(', '), chosenParts[0].room].filter(Boolean).join(' · ') : '';
+      const meta = chosenParts.length === 1
+        ? [[`${label} · v. ${weekNumber(weekKey)}`, single].filter(Boolean).join(' · ')]
+        : [...(what ? [`${label} · v. ${weekNumber(weekKey)}`] : []), ...scheduleLines(chosenParts)];
+      const owner: Owner = pass && known
+        ? passOwner(
+          ownerForChoice({ table: combined, day, pass, weekEntries, classNames, selected: unit.classes, myName: input.myName }),
+          overrideFor(input.passOwners ?? {}, key, unit.classes),
+        )
+        : 'unknown';
       const scheduleByClass = new Map(unit.classes.map(k => [
         k,
         pass && weekEntries && known
@@ -239,6 +267,7 @@ function weekBlocks(weekKey: string, input: ExportInput): Block[] {
       const marked = pass && known ? roster(people, { klass: 'all', day, pass, added: [] }).present.map(p => p.name) : [];
       const col = pass && pass !== 'day' ? combined.cols.find(c => c.id === pass) : undefined;
       blocks.push({
+        id: `${key}|${unit.classes.join('+')}`,
         heading: `${heading} · ${unit.classes.map(classLabel).join(', ')}`,
         meta,
         chunks: sessionRows(part, present, unit.groups, input.stamps, unit.names),
@@ -254,10 +283,13 @@ function weekBlocks(weekKey: string, input: ExportInput): Block[] {
         marked: new Set(marked),
         added: new Set(sess.added),
         olderSheet,
+        classes: unit.classes,
+        schedule: chosen.map(e => ({ parts: scheduleLineParts(e, input.resolveRoom), span: entrySpan(e) })),
+        owner,
       });
     });
   });
-  return blocks;
+  return blocks.filter(keep);
 }
 
 type ExportDoc = { title: string; head: string[]; weeks: { title: string; blocks: Block[] }[] };
@@ -365,7 +397,7 @@ const joinUnique = (values: string[], sep: string) => Array.from(new Set(values.
 
 export const EXPORT_COLUMNS = [
   'Vecka', 'Datum', 'Dag', 'Start', 'Slut', 'Pass i arket', 'Klass', 'Ämne', 'Schemapass', 'Lärare', 'Sal',
-  'Innehåll', 'Passnamn', 'Elev', 'Skola', 'Närvarande', 'Grupp', 'Gruppnamn', 'Arkets vecka',
+  'Innehåll', 'Passnamn', 'Elev', 'Skola', 'Närvarande', 'Grupp', 'Gruppnamn', 'Arkets vecka', 'Mitt pass',
 ] as const;
 
 export type ExportRows = { columns: string[]; rows: XlsxCell[][]; widths: (number | undefined)[] };
@@ -410,6 +442,7 @@ export function exportRows(input: ExportInput): ExportRows {
         r.group,
         r.groupName ?? '',
         older ? Number(weekNumber(older)) : null,
+        b.owner === 'mine' ? 1 : null,
         ...stamps.map(s => (r.tags.includes(s.id) ? 1 : null)),
         r.note.trim(),
       ]);
@@ -444,4 +477,58 @@ export function exportFileName(weeks: readonly string[], extension: 'txt' | 'xls
   const first = `v${weekNumber(sorted[0])}`;
   const last = `v${weekNumber(sorted[sorted.length - 1])}`;
   return `noteringar-${first === last ? first : `${first}-${last}`}.${extension}`;
+}
+
+/** En rad i exportens passlista: ett stycke, med det som listan visar och söker i. */
+export type ExportItem = {
+  id: string;
+  week: string;
+  /** `ÅÅÅÅ-MM-DD`. */
+  date: string;
+  day: string;
+  /** "08:30", eller tomt när passet saknar tid (hela dagen). */
+  start: string;
+  /** Schemats titlar och innehåll, tomma utan schema. */
+  title: string;
+  content: string;
+  /** Arkets passtext, "Hela dagen", eller rubriken passet sparades med. */
+  passText: string;
+  passName: string;
+  classes: string[];
+  teachers: string[];
+  rooms: string[];
+  /** Antal med stämpel eller notering, och antal rader (närvarande och noterade). */
+  noted: number;
+  people: number;
+  owner: Owner;
+  /** Personerna med sina stämplars id och noteringen, för sökningen. */
+  persons: { name: string; tags: string[]; note: string }[];
+};
+
+/** Passlistan: ett stycke per pass och klass, samma som texten byggs av. Äldsta först. */
+export function exportItems(input: ExportInput): ExportItem[] {
+  const all = { ...input, only: undefined };
+  return Array.from(new Set(input.weeks)).filter(isWeekKey).sort().flatMap(week => weekBlocks(week, all).map(b => {
+    const rows = b.chunks.flat();
+    const parts = b.schedule.map(x => x.parts);
+    const span = b.schedule.find(x => x.span)?.span ?? b.span;
+    return {
+      id: b.id,
+      week: b.weekKey,
+      date: b.date,
+      day: b.day,
+      start: span ? minutesToTime(span[0]) : '',
+      title: joinUnique(parts.map(p => p.title), ' / '),
+      content: joinUnique(parts.map(p => p.notes), ' / '),
+      passText: b.passText,
+      passName: b.classes.includes(UNKNOWN_CLASS) ? '' : passNameFor(input.passNames, b.key, b.classes),
+      classes: b.classes.map(classLabel),
+      teachers: Array.from(new Set(parts.flatMap(p => p.teachers))),
+      rooms: Array.from(new Set(parts.map(p => p.room).filter(Boolean))),
+      noted: rows.filter(r => r.text).length,
+      people: rows.length,
+      owner: b.owner,
+      persons: rows.map(r => ({ name: plainName(r.name, b.people.get(r.name)), tags: r.tags, note: r.note })),
+    };
+  }));
 }

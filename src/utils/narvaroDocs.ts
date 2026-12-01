@@ -14,13 +14,16 @@ import {
   GroupsStore,
   NotesStore,
   PassNames,
+  PassOwners,
   Stamp,
   sanitizeGroups,
   sanitizeNotes,
   sanitizePassNames,
+  sanitizePassOwners,
   sanitizeStamps,
   cleanClassName,
   renamePassNamesClass,
+  renamePassOwnersClass,
   sanitizeTable,
 } from '@/utils/narvaro';
 import { GroupTemplate, renameTemplatesClass, sanitizeTemplates } from '@/utils/narvaroTemplates';
@@ -41,17 +44,19 @@ export type NarvaroData = {
   groups: GroupsStore;
   /** Passens egna namn, per pass och klass. */
   passNames: PassNames;
+  /** Användarens rättelser av vems passet är, per pass och klass. */
+  passOwners: PassOwners;
   stamps: Stamp[];
   /** De sparade gruppindelningarna. */
   templates: GroupTemplate[];
 };
 
-export type WeekDoc = { sheets: Sheets; notes: NotesStore; groups: GroupsStore; passNames: PassNames };
+export type WeekDoc = { sheets: Sheets; notes: NotesStore; groups: GroupsStore; passNames: PassNames; passOwners: PassOwners };
 export type SettingsDoc = { stamps: Stamp[] };
 export type GrupperDoc = { templates: GroupTemplate[] };
 
 export const emptyData = (): NarvaroData => ({
-  tables: {}, notes: {}, groups: {}, passNames: {}, stamps: [...DEFAULT_STAMPS], templates: [],
+  tables: {}, notes: {}, groups: {}, passNames: {}, passOwners: {}, stamps: [...DEFAULT_STAMPS], templates: [],
 });
 
 const WEEK_KEY = /^w(\d{4})-(\d{2})$/;
@@ -171,11 +176,12 @@ export function renameClass(data: NarvaroData, from: string, to: string): Narvar
     ...data,
     tables,
     passNames: renamePassNamesClass(data.passNames, from, to),
+    passOwners: renamePassOwnersClass(data.passOwners, from, to),
     templates: renameTemplatesClass(data.templates, from, to),
   };
 }
 
-const emptyWeek = (): WeekDoc => ({ sheets: {}, notes: {}, groups: {}, passNames: {} });
+const emptyWeek = (): WeekDoc => ({ sheets: {}, notes: {}, groups: {}, passNames: {}, passOwners: {} });
 
 /** Delar datan i veckodokument. Gallrade veckor och pass utan datum tas inte med. */
 export function splitWeeks(data: NarvaroData, now: Date): Record<string, WeekDoc> {
@@ -191,6 +197,7 @@ export function splitWeeks(data: NarvaroData, now: Date): Record<string, WeekDoc
   Object.entries(data.notes).forEach(([k, s]) => { const w = week(weekOfSession(k)); if (w) w.notes[k] = s; });
   Object.entries(data.groups).forEach(([k, g]) => { const w = week(weekOfSession(k)); if (w) w.groups[k] = g; });
   Object.entries(data.passNames).forEach(([k, n]) => { const w = week(weekOfSession(k)); if (w) w.passNames[k] = n; });
+  Object.entries(data.passOwners).forEach(([k, o]) => { const w = week(weekOfSession(k)); if (w) w.passOwners[k] = o; });
   return weeks;
 }
 
@@ -216,7 +223,7 @@ export function documentsToSave(data: NarvaroData, now: Date, knownKeys: Iterabl
 /**
  * Ett veckodokument. Före klasserna hade det en enda `table`; den blir en
  * tabell utan klass, som sidan ber användaren namnge. Äldre dokument saknar
- * `passNames`.
+ * `passNames` och `passOwners`.
  */
 export function sanitizeWeekDoc(raw: unknown): WeekDoc {
   const r = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>;
@@ -230,7 +237,13 @@ export function sanitizeWeekDoc(raw: unknown): WeekDoc {
     const table = sanitizeTable(r.table);
     if (table) sheets[''] = table;
   }
-  return { sheets, notes: sanitizeNotes(r.notes), groups: sanitizeGroups(r.groups), passNames: sanitizePassNames(r.passNames) };
+  return {
+    sheets,
+    notes: sanitizeNotes(r.notes),
+    groups: sanitizeGroups(r.groups),
+    passNames: sanitizePassNames(r.passNames),
+    passOwners: sanitizePassOwners(r.passOwners),
+  };
 }
 
 export function sanitizeSettingsDoc(raw: unknown): SettingsDoc {
@@ -250,13 +263,14 @@ export function mergeWeeks(
   now: Date,
   templates: GroupTemplate[] = [],
 ): NarvaroData {
-  const data: NarvaroData = { tables: {}, notes: {}, groups: {}, passNames: {}, stamps, templates };
+  const data: NarvaroData = { tables: {}, notes: {}, groups: {}, passNames: {}, passOwners: {}, stamps, templates };
   Object.entries(weeks).forEach(([key, w]) => {
     if (isExpiredWeek(key, now)) return;
     if (Object.keys(w.sheets).length) data.tables[key] = w.sheets;
     Object.assign(data.notes, w.notes);
     Object.assign(data.groups, w.groups);
     Object.assign(data.passNames, w.passNames);
+    Object.assign(data.passOwners, w.passOwners);
   });
   return data;
 }
@@ -288,6 +302,7 @@ export function mergeLegacy(server: NarvaroData, legacy: LegacyData, now: Date):
     notes: { ...legacy.notes, ...server.notes },
     groups: { ...legacy.groups, ...server.groups },
     passNames: server.passNames,
+    passOwners: server.passOwners,
     templates: server.templates,
     stamps: [...server.stamps, ...(legacy.stamps ?? []).filter(s => !ids.has(s.id))],
   };

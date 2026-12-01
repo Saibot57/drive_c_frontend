@@ -5,6 +5,7 @@ import {
   exportClasses,
   exportFileName,
   exportHtml,
+  exportItems,
   exportRows,
   exportText,
   exportWeeks,
@@ -66,20 +67,20 @@ describe('exportText', () => {
     expect(text).toContain('Noteringar från Närvarorutor\nKlasser: Rosa\nExporterad 2026-11-20');
     expect(text).toContain('== Vecka 47 · 16/11–22/11 2026 ==');
     expect(text).toContain(
-      'Måndag 16/11 · 10.00-11.30 · Rosa\nSchema: Tema Rosa · Kim · Rådhuset\nInnehåll: Historia: Historiebruk\n\n  Rosa Ett: Aktiv. Bra fråga\n  Delad Namnsson (Rosa)\n',
+      'Tema Rosa · Historia: Historiebruk · Rosa\nMåndag 16/11 · 10.00-11.30 · v. 47 · Kim · Rådhuset\n\n  Rosa Ett: Aktiv. Bra fråga\n  Delad Namnsson (Rosa)\n',
     );
   });
 
   it('ordnar passen efter datum och arkets kolumner, inte efter när de skrevs', () => {
     const text = exportText(input({ classes: ['Rosa'] }));
-    expect(text.indexOf('8.30-9.45 · Rosa')).toBeGreaterThan(-1);
-    expect(text.indexOf('8.30-9.45 · Rosa')).toBeLessThan(text.indexOf('10.00-11.30 · Rosa'));
+    expect(text.indexOf('8.30-9.45 · v. 47')).toBeGreaterThan(-1);
+    expect(text.indexOf('8.30-9.45 · v. 47')).toBeLessThan(text.indexOf('10.00-11.30 · v. 47'));
   });
 
   it('delar ett pass med flera klasser i ett stycke per klass, med klassens eget schemapass', () => {
     const text = exportText(input({ classes: ['Oliv', 'Rosa'] }));
-    expect(text).toContain('Måndag 16/11 · 10.00-11.30 · Oliv\nSchema: Tema Oliv · Sam\n\n  Oliv Ett: Tyst idag\n  Delad Namnsson (Oliv)\n');
-    expect(text).toContain('Måndag 16/11 · 10.00-11.30 · Rosa\nSchema: Tema Rosa');
+    expect(text).toContain('Tema Oliv · Oliv\nMåndag 16/11 · 10.00-11.30 · v. 47 · Sam\n\n  Oliv Ett: Tyst idag\n  Delad Namnsson (Oliv)\n');
+    expect(text).toContain('Tema Rosa · Historia: Historiebruk · Rosa\nMåndag 16/11 · 10.00-11.30 · v. 47');
   });
 
   it('tar bara med de valda klasserna', () => {
@@ -91,7 +92,7 @@ describe('exportText', () => {
 
   it('visar det egna passet i en tid med nivågrupper', () => {
     const text = exportText(input({ classes: ['Grund'] }));
-    expect(text).toContain('Tisdag 17/11 · 12.30-14.30 · Grund\nSchema: Engelska 2 · Kim\n\n  Grund Ett: Läste högt\n  Grund Två\n');
+    expect(text).toContain('Engelska 2 · Grund\nTisdag 17/11 · 12.30-14.30 · v. 47 · Kim\n\n  Grund Ett: Läste högt\n  Grund Två\n');
     expect(text).not.toContain('Engelska 1');
   });
 
@@ -108,13 +109,13 @@ describe('exportText', () => {
 
   it('lägger passets eget namn i rubriken', () => {
     const text = exportText(input({ classes: ['Rosa'], passNames: { '2026-11-16|Måndag|B': { Rosa: 'Prov' } } }));
-    expect(text).toContain('Måndag 16/11 · Prov · 8.30-9.45 · Rosa');
+    expect(text).toContain('Måndag 16/11 · Prov · 8.30-9.45 · v. 47');
   });
 
   it('tar flera veckor i stigande ordning och hoppar över veckor utan noteringar', () => {
     const text = exportText(input({ weeks: [W47, 'w2026-40', W46] }));
     expect(text.indexOf('Vecka 46')).toBeLessThan(text.indexOf('Vecka 47'));
-    expect(text).toContain('Måndag 9/11 · 8.30-9.45 · Grund');
+    expect(text).toContain('Tema Grund · Grund\nMåndag 9/11 · 8.30-9.45 · v. 46');
     expect(text).not.toContain('Vecka 40');
   });
 
@@ -186,7 +187,7 @@ describe('exportText', () => {
     };
     const groups = { '2026-11-16|Måndag|C#Oliv+Rosa': { groups: [['Oliv Ett']] } };
     const text = exportText(input({ notes: store, groups, myName: '' }));
-    expect(text).toContain('· Oliv, Rosa\nSchema: Tema Oliv · Sam\nSchema: Tema Rosa · Kim · Rådhuset\nInnehåll: Historia: Historiebruk\n\n  Oliv Ett: Tyst idag\n\n  Delad Namnsson (Oliv)\n  Rosa Ett: Aktiv\n  Delad Namnsson (Rosa)\n');
+    expect(text).toContain('Tema Oliv / Tema Rosa · Historia: Historiebruk · Oliv, Rosa\nMåndag 16/11 · 10.00-11.30 · v. 47\nSchema: Tema Oliv · Sam\nSchema: Tema Rosa · Kim · Rådhuset\nInnehåll: Historia: Historiebruk\n\n  Oliv Ett: Tyst idag\n\n  Delad Namnsson (Oliv)\n  Rosa Ett: Aktiv\n  Delad Namnsson (Rosa)\n');
   });
 
   it('tar med närvarande utan notering, men inte de som inte är kryssade', () => {
@@ -224,7 +225,7 @@ describe('exportHtml', () => {
     expect(html).toContain('<p><b>Noteringar från Närvarorutor</b><br>Klasser: Rosa<br>Exporterad 2026-11-20</p>');
     expect(html).toContain('<h1>Vecka 47 · 16/11–22/11 2026</h1>');
     expect(html).toContain(
-      '<h2>Måndag 16/11 · 10.00-11.30 · Rosa</h2><p><i>Schema: Tema Rosa · Kim · Rådhuset<br>Innehåll: Historia: Historiebruk</i></p>'
+      '<h2>Tema Rosa · Historia: Historiebruk · Rosa</h2><p><i>Måndag 16/11 · 10.00-11.30 · v. 47 · Kim · Rådhuset</i></p>'
       + '<p><b>Rosa Ett</b>: Aktiv. Bra fråga<br><b>Delad Namnsson (Rosa)</b></p>',
     );
   });
@@ -456,5 +457,42 @@ describe('hjälparna', () => {
     expect(exportFileName([W47], 'xlsx')).toBe('noteringar-v47.xlsx');
     expect(exportFileName([])).toBe('noteringar.txt');
     expect(weekTitle('w2026-53')).toBe('Vecka 53 · 28/12–3/1 2027');
+  });
+});
+
+describe('passlistan', () => {
+  it('ett stycke per pass och klass, med schemats titel och vems passet är', () => {
+    const items = exportItems(input());
+    const c = items.filter(i => i.date === '2026-11-16' && i.passText === '10.00-11.30');
+    expect(c.map(i => i.classes)).toEqual([['Oliv'], ['Rosa']]);
+    expect(c[1]).toMatchObject({
+      id: '2026-11-16|Måndag|C|Rosa', week: W47, day: 'Måndag', start: '10:15',
+      title: 'Tema Rosa', content: 'Historia: Historiebruk', teachers: ['Kim'], rooms: ['Rådhuset'],
+      noted: 1, people: 2, owner: 'mine',
+    });
+    expect(c[0]).toMatchObject({ title: 'Tema Oliv', owner: 'other' });
+    expect(c[1].persons[0]).toEqual({ name: 'Rosa Ett', tags: ['aktiv'], note: 'Bra fråga' });
+  });
+
+  it('utan schema är ägaren okänd och titeln tom', () => {
+    const [first] = exportItems(input({ schedules: {} }));
+    expect(first).toMatchObject({ title: '', content: '', owner: 'unknown', start: '08:30' });
+  });
+
+  it('rättelsen ändrar ägaren', () => {
+    const items = exportItems(input({ passOwners: { '2026-11-16|Måndag|C': { Oliv: true } } }));
+    expect(items.find(i => i.id === '2026-11-16|Måndag|C|Oliv')!.owner).toBe('mine');
+  });
+
+  it('texten och kalkylarket tar bara med de valda styckena', () => {
+    const only = new Set(['2026-11-16|Måndag|C|Rosa']);
+    const text = exportText(input({ only }));
+    expect(text).toContain('Tema Rosa · Historia: Historiebruk · Rosa');
+    expect(text).not.toContain('Oliv Ett');
+    expect(text).not.toContain('Grund Ett');
+    const { columns, rows } = exportRows(input({ only }));
+    expect(rows.map(r => r[columns.indexOf('Elev')])).toEqual(['Rosa Ett', 'Delad Namnsson']);
+    expect(rows.map(r => r[columns.indexOf('Mitt pass')])).toEqual([1, 1]);
+    expect(exportText(input({ only: new Set() }))).toBe('');
   });
 });

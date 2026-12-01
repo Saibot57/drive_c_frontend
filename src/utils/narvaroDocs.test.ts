@@ -71,6 +71,11 @@ describe('dokument', () => {
       '2026-10-27|Tisdag|dag': { Oliv: 'Studiedag' },
       '2025-10-27|Måndag|B': { Rosa: 'Gammal' },
     },
+    passOwners: {
+      '2026-11-02|Måndag|B': { Rosa: true },
+      '2026-10-27|Tisdag|E': { Oliv: false },
+      '2025-10-27|Måndag|B': { Rosa: true },
+    },
     stamps: [...DEFAULT_STAMPS],
     templates: [{
       id: 't1', name: 'Labb', updatedAt: '2026-11-01T00:00:00.000Z',
@@ -86,6 +91,8 @@ describe('dokument', () => {
     expect(Object.keys(weeks['w2026-44'].notes)).toEqual(['2026-10-27|Tisdag|E|x']);
     expect(weeks['w2026-45'].passNames).toEqual({ '2026-11-02|Måndag|B': { Rosa: 'Svenska' } });
     expect(weeks['w2026-44'].passNames).toEqual({ '2026-10-27|Tisdag|dag': { Oliv: 'Studiedag' } });
+    expect(weeks['w2026-45'].passOwners).toEqual({ '2026-11-02|Måndag|B': { Rosa: true } });
+    expect(weeks['w2026-44'].passOwners).toEqual({ '2026-10-27|Tisdag|E': { Oliv: false } });
   });
 
   it('slår ihop igen utan förlust', () => {
@@ -96,13 +103,14 @@ describe('dokument', () => {
     expect(sanitizeWeekDoc(JSON.parse(JSON.stringify(docs['w2026-45']))).groups).toEqual(data.groups);
     const { ['2025-10-27|Måndag|B|x']: _expired, ...kept } = data.notes;
     const { ['2025-10-27|Måndag|B']: _expiredName, ...keptNames } = data.passNames;
-    expect(roundTrip).toEqual({ ...data, notes: kept, passNames: keptNames });
+    const { ['2025-10-27|Måndag|B']: _expiredOwner, ...keptOwners } = data.passOwners;
+    expect(roundTrip).toEqual({ ...data, notes: kept, passNames: keptNames, passOwners: keptOwners });
   });
 
   it('sparar tomma veckor som funnits och stämplarna', () => {
     const docs = documentsToSave({ ...emptyData(), tables: {} }, NOW, ['w2026-43', 'w2025-01', 'keyinfo']);
     expect(docs[SETTINGS_KEY]).toEqual({ stamps: DEFAULT_STAMPS });
-    expect(docs['w2026-43']).toEqual({ sheets: {}, notes: {}, groups: {}, passNames: {} });
+    expect(docs['w2026-43']).toEqual({ sheets: {}, notes: {}, groups: {}, passNames: {}, passOwners: {} });
     expect(docs['w2025-01']).toBeUndefined();
     expect(docs.keyinfo).toBeUndefined();
     // Inga indelningar och inget dokument på servern: nyckeln skickas inte.
@@ -130,6 +138,7 @@ describe('dokument', () => {
     d = setSheet(d, 'w2026-45', '', t);
     d = setSheet(d, 'w2026-44', '', t);
     d = { ...d, passNames: { '2026-11-02|Måndag|B': { '': 'Svenska', Rosa: 'Matte' } } };
+    d = { ...d, passOwners: { '2026-11-02|Måndag|B': { '': true, Rosa: false } } };
     d = {
       ...d,
       templates: [{ id: 't', name: 'T', updatedAt: '', groups: [{ name: '', members: [{ name: 'A', klass: '' }, { name: 'B', klass: 'Rosa' }] }] }],
@@ -138,6 +147,7 @@ describe('dokument', () => {
     expect(d.templates[0].groups[0].members).toEqual([{ name: 'A', klass: 'Oliv' }, { name: 'B', klass: 'Rosa' }]);
     expect(Object.keys(d.tables['w2026-45']).sort()).toEqual(['Oliv', 'Rosa']);
     expect(d.passNames).toEqual({ '2026-11-02|Måndag|B': { Oliv: 'Svenska', Rosa: 'Matte' } });
+    expect(d.passOwners).toEqual({ '2026-11-02|Måndag|B': { Oliv: true, Rosa: false } });
     expect(Object.keys(d.tables['w2026-44'])).toEqual(['Oliv']);
     d = removeSheet(d, 'w2026-44', 'Oliv');
     expect(d.tables['w2026-44']).toBeUndefined();
@@ -154,10 +164,13 @@ describe('dokument', () => {
     expect(Object.keys(old.notes)).toEqual(['2026-11-02|Måndag|B']);
     expect(old.groups).toEqual({});
     expect(old.passNames).toEqual({});
+    expect(old.passOwners).toEqual({});
   });
 
   it('läser trasiga dokument utan att krascha', () => {
-    expect(sanitizeWeekDoc(null)).toEqual({ sheets: {}, notes: {}, groups: {}, passNames: {} });
+    expect(sanitizeWeekDoc(null)).toEqual({ sheets: {}, notes: {}, groups: {}, passNames: {}, passOwners: {} });
+    expect(sanitizeWeekDoc({ passOwners: { a: { Rosa: 'ja', Oliv: 1 }, b: true, 'c|d|e|f': { Rosa: false, Oliv: true } } }).passOwners)
+      .toEqual({ 'c|d|e': { Rosa: false, Oliv: true } });
     expect(sanitizeWeekDoc({ passNames: { a: { Rosa: 3, Oliv: '  ' }, b: 'x', 'c|d|e|f': { Rosa: ' Svenska ' } } }).passNames)
       .toEqual({ 'c|d|e': { Rosa: 'Svenska' } });
     expect(sanitizeWeekDoc({ table: 'x', notes: { k: { people: {} } } }).notes.k.added).toEqual([]);

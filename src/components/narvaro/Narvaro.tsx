@@ -15,6 +15,7 @@ import { NarvaroTemplateAsk, NarvaroTemplateBar, NarvaroTemplateMenu, type Templ
 import { NarvaroTemplates } from '@/components/narvaro/NarvaroTemplates';
 import { NarvaroScheduleLine } from '@/components/narvaro/NarvaroScheduleLine';
 import { NarvaroWeekMap } from '@/components/narvaro/NarvaroWeekMap';
+import { NarvaroOwnerButton } from '@/components/narvaro/NarvaroOwnerButton';
 import { ChipRow, NarvaroPassChips } from '@/components/narvaro/NarvaroPassChips';
 import { chip } from '@/components/narvaro/chip';
 import { ClassPicker } from '@/components/narvaro/NarvaroClassPicker';
@@ -105,7 +106,19 @@ import { exampleTable } from '@/utils/narvaroExample';
 import { PurgeTier, dismissWeek, purgeBadge, purgeInfo, purgeWhen, sanitizeDismissed, weeksNearPurge } from '@/utils/narvaroRetention';
 import { entriesForChoice, entriesForClasses, myClassesNow, sortForDisplay } from '@/utils/narvaroSchedule';
 import { collectTeacherNames } from '@/utils/scheduleStats';
-import { WeekMapMode, adjacentPass, mapWeeks, sanitizeWeekMapMode, weekMapDays } from '@/utils/narvaroWeekMap';
+import { WeekMapMode, adjacentPass, mapWeeks, sanitizeWeekMapMode, visibleCells, weekMapDays } from '@/utils/narvaroWeekMap';
+import {
+  MINE_FILTER_KEY,
+  MineFilter,
+  Owner,
+  defaultMyPass,
+  noteOwner,
+  overrideFor,
+  ownerForChoice,
+  passOwner,
+  sanitizeMineFilter,
+  toggleOwner,
+} from '@/utils/narvaroMine';
 import type { ScheduledEntry } from '@/types/schedule';
 import '@/styles/schedule-theme.css';
 
@@ -159,6 +172,7 @@ const TIER_BG: Record<PurgeTier, string> = { 14: 'bg-ui-mark-grey', 7: 'bg-ui-ma
 const WEEK_MAP_KEY = 'narvaro.weekMap.v1';
 const WEEK_MAP_DEFAULT: WeekMapMode = 'week';
 const EXAMPLE_CLASS = ['exempel'];
+const MINE_DEFAULT: MineFilter = 'mine';
 
 export default function Narvaro() {
   const [now] = useState(() => new Date());
@@ -206,6 +220,7 @@ export default function Narvaro() {
   const savedNotes = sync.data.notes;
   const savedGroups = sync.data.groups;
   const savedPassNames = sync.data.passNames;
+  const passOwners = sync.data.passOwners;
   const setStamps = (next: Stamp[]) => update(d => ({ ...d, stamps: next }));
   const setSavedNotes = (next: NotesStore) => update(d => ({ ...d, notes: next }));
   const setSavedGroups = (next: GroupsStore) => update(d => ({ ...d, groups: next }));
@@ -241,6 +256,12 @@ export default function Narvaro() {
   useEffect(() => { ensureWeek(viewWeek); }, [viewWeek, ensureWeek]);
   const teacherNames = useMemo(() => collectTeacherNames(weekEntries), [weekEntries]);
   const scheduleName = useNarvaroScheduleName(user?.username, teacherNames);
+  // Vems ett pass är: schemat för den visade veckan och användarens rättelser.
+  const ownerFn = (tbl: AttendanceTable, d: string, classes: string[], entries: ScheduledEntry[] | null = shownSchedule?.entries ?? null) =>
+    (p: PassChoice): Owner => passOwner(
+      ownerForChoice({ table: tbl, day: d, pass: p, weekEntries: entries, classNames, selected: classes, myName: scheduleName.name }),
+      overrideFor(passOwners, sessionKey(tbl, d, p, viewNow), classes),
+    );
   // Första gången veckans schema finns: välj klassen användaren har nu, om
   // hen inte redan valt något själv. Skriver över det sparade klassvalet.
   const preselected = useRef(false);
@@ -250,19 +271,42 @@ export default function Narvaro() {
     if (userPicked.current) return;
     const mine = myClassesNow(combineSheets(sheets, allClasses), thisWeek.entries, classNames, scheduleName.name, now);
     if (mine.length) setChosen(mine);
+    // Och ditt pass som pågår, annars ditt nästa i dag.
+    const classes = selectionForDay(sheets, allClasses, mine.length ? mine : chosen, day);
+    const tbl = combineSheets(sheets, classes);
+    setPass(defaultMyPass(tbl, day, now, ownerFn(tbl, day, classes, thisWeek.entries)));
   }, [thisWeek]); // eslint-disable-line react-hooks/exhaustive-deps
   // Veckokartan överst. Den ersätter Dag och Pass på datorn.
   const [mapMode, setMapMode] = usePersistentState(WEEK_MAP_KEY, sanitizeWeekMapMode, WEEK_MAP_DEFAULT);
   const mapDays = weekMapDays(isExample
     ? { sheets: { exempel: example }, allClasses: EXAMPLE_CLASS, chosen: EXAMPLE_CLASS, classNames: [], weekEntries: null, myName: '', notes, weekKey, now }
-    : { sheets, allClasses, chosen, classNames, weekEntries: shownSchedule?.entries ?? null, myName: scheduleName.name, notes, weekKey: viewWeek, now });
+    : { sheets, allClasses, chosen, classNames, weekEntries: shownSchedule?.entries ?? null, myName: scheduleName.name, notes, weekKey: viewWeek, now, passOwners });
+  // Mina pass: andras pass döljs i kartan och i mobilens passval.
+  const [mineFilter, setMineFilter] = usePersistentState(MINE_FILTER_KEY, sanitizeMineFilter, MINE_DEFAULT);
+  const mapFilter: MineFilter = isExample ? 'all' : mineFilter;
+  const visibleMap = visibleCells(mapDays, mapFilter, { day, pass });
   // Veckoraden: veckor med ark eller noteringar, men bara de som har ett ark att visa.
-  const shownWeeks = mapWeeks(sync.data.tables, savedNotes, weekKey)
-    .filter(w => Object.keys(latestSheets(sync.data.tables, w.week)).length > 0)
-    .map(w => {
-      const purge = purgeInfo(w.week, now);
-      return purge ? { ...w, tone: TIER_BG[purge.tier], hint: `Gallras: ${purgeBadge(purge.daysLeft).toLowerCase()}` } : w;
-    });
+  // Pricken räknar inte noteringar i andras pass, när veckans schema är inläst.
+  const myName = scheduleName.name;
+  const shownWeeks = useMemo(() => {
+    const sheetsOf = new Map<string, Record<string, AttendanceTable>>();
+    const isOthers = (k: string) => {
+      const w = weekOfSession(k);
+      const entries = w ? schedule.weeks[w]?.entries : undefined;
+      if (!w || !entries) return false;
+      if (!sheetsOf.has(w)) {
+        sheetsOf.set(w, Object.fromEntries(Object.entries(latestSheets(sync.data.tables, w)).map(([c, ref]) => [c, ref.table])));
+      }
+      const names = Object.keys(sheetsOf.get(w)!).filter(Boolean);
+      return noteOwner({ key: k, notes: savedNotes, sheets: sheetsOf.get(w)!, weekEntries: entries, classNames: names, myName, passOwners }) === 'other';
+    };
+    return mapWeeks(sync.data.tables, savedNotes, weekKey, isOthers)
+      .filter(w => Object.keys(latestSheets(sync.data.tables, w.week)).length > 0)
+      .map(w => {
+        const purge = purgeInfo(w.week, now);
+        return purge ? { ...w, tone: TIER_BG[purge.tier], hint: `Gallras: ${purgeBadge(purge.daysLeft).toLowerCase()}` } : w;
+      });
+  }, [sync.data.tables, savedNotes, weekKey, schedule.weeks, myName, passOwners, now]);
   const showWeek = (week: string) => {
     userPicked.current = true;
     setViewWeek(week);
@@ -279,7 +323,7 @@ export default function Narvaro() {
   };
   const pickDay = (d: string) => pickPass(d, defaultPass(tableForDay(d), d, viewNow));
   const stepPass = (step: -1 | 1) => {
-    const next = adjacentPass(mapDays, day, pass, step);
+    const next = adjacentPass(visibleMap.days, day, pass, step);
     if (next) pickPass(next.day, next.pass);
   };
 
@@ -329,7 +373,8 @@ export default function Narvaro() {
       initialized.current = shownKind;
       const d = defaultDay({ days }, viewNow) ?? day;
       setDay(d);
-      setPass(defaultPass(tableForDay(d), d, viewNow));
+      const t = tableForDay(d);
+      setPass(isExample ? defaultPass(t, d, viewNow) : defaultMyPass(t, d, viewNow, ownerFn(t, d, selectionForDay(sheets, allClasses, chosen, d))));
       return;
     }
     const d = days.includes(day) ? day : defaultDay({ days }, viewNow) ?? day;
@@ -379,6 +424,19 @@ export default function Narvaro() {
     ? sortForDisplay(entriesForClasses(entriesForChoice(table, day, pass, shownSchedule.entries), classNames, selected), scheduleName.name)
     : null;
   const scheduleEmpty = `Inget pass för ${selected.map(classLabel).join(' och ')} enligt schemat`;
+  // Vems det valda passet är, och knappen som rättar schemat för tillfället.
+  const baseOwner: Owner = isExample ? 'unknown' : ownerForChoice({
+    table, day, pass, weekEntries: shownSchedule?.entries ?? null, classNames, selected, myName: scheduleName.name,
+  });
+  const ownerOverride = isExample ? undefined : overrideFor(passOwners, key, selected);
+  const ownerControl = !isExample && (
+    <NarvaroOwnerButton
+      owner={passOwner(baseOwner, ownerOverride)}
+      overridden={ownerOverride !== undefined}
+      onToggle={() => update(d => ({ ...d, passOwners: toggleOwner(d.passOwners, key, selected, baseOwner) }))}
+    />
+  );
+  const colOwner = ownerFn(table, day, selected);
 
   const updateSession = (fn: (s: SessionNotes) => SessionNotes) =>
     setNotes({ ...notes, [key]: { ...fn(sess), label } });
@@ -848,7 +906,7 @@ export default function Narvaro() {
 
         {!mobile && (
           <NarvaroWeekMap
-            days={mapDays}
+            days={visibleMap.days}
             day={day}
             pass={pass}
             onPick={pickPass}
@@ -874,6 +932,9 @@ export default function Narvaro() {
             teacherNames={teacherNames}
             onChooseName={scheduleName.setName}
             hasSchedule={!!shownSchedule}
+            filter={isExample ? undefined : mineFilter}
+            onFilter={setMineFilter}
+            hidden={visibleMap.hidden}
           />
         )}
 
@@ -891,7 +952,11 @@ export default function Narvaro() {
               onPass={p => pickPass(day, p)}
               hasMarks={c => table.people.some(p => p.marks[c.index] === true)}
               naming={namingControl}
+              ownerOf={isExample ? undefined : c => colOwner(c.id)}
+              filter={mineFilter}
+              onFilter={setMineFilter}
             />
+            {ownerControl && <ChipRow label="Vems">{ownerControl}</ChipRow>}
           </>) : (<>
             <div className="flex items-start gap-3">
               <Button variant="neutral" size="icon" className="sp-btn mt-0.5 shrink-0" aria-label="Föregående pass" onClick={() => stepPass(-1)}>
@@ -902,9 +967,12 @@ export default function Narvaro() {
                   <h1 className="text-2xl font-bold leading-tight">{label}</h1>
                   {namingControl}
                 </div>
-                {scheduleEntries && (
-                  <NarvaroScheduleLine entries={scheduleEntries} myName={scheduleName.name} resolveRoom={schedule.resolveRoom} emptyText={scheduleEmpty} />
-                )}
+                <div className="flex flex-wrap items-center gap-2">
+                  {scheduleEntries && (
+                    <NarvaroScheduleLine entries={scheduleEntries} myName={scheduleName.name} resolveRoom={schedule.resolveRoom} emptyText={scheduleEmpty} />
+                  )}
+                  {ownerControl}
+                </div>
               </div>
               <Button variant="neutral" size="icon" className="sp-btn mt-0.5 shrink-0" aria-label="Nästa pass" onClick={() => stepPass(1)}>
                 <ChevronRight />
@@ -1235,7 +1303,7 @@ export default function Narvaro() {
           ensureWeek={ensureWeek}
           myName={scheduleName.name}
           resolveRoom={schedule.resolveRoom}
-          shownWeek={viewWeek}
+          shownKey={key}
           shownClasses={selected}
           onCopy={copyText}
         />

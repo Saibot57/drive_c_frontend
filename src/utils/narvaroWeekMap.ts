@@ -1,13 +1,15 @@
 /**
  * Veckokartan i Närvarorutor: en ruta per kolumn i arket och veckodag, med
  * schemats namn på passet när veckan har ett schema. Allt här är rent.
- * Se docs/plans/narvaro-veckokarta.md, avsnitt 3 och 8.
+ * Se docs/plans/narvaro-veckokarta.md, avsnitt 3 och 8, och
+ * docs/plans/narvaro-mina-pass.md för vems ett pass är.
  */
 
 import type { ScheduledEntry } from '@/types/schedule';
 import {
   NotesStore,
   PassChoice,
+  PassOwners,
   combineSheets,
   dateForDay,
   dayColumns,
@@ -25,6 +27,7 @@ import {
   sessionClasses,
   sortForDisplay,
 } from '@/utils/narvaroSchedule';
+import { MineFilter, Owner, entriesForOwner, overrideFor, passOwner, scheduleOwner, shownAsMine } from '@/utils/narvaroMine';
 import { splitTeacherNames } from '@/utils/scheduleStats';
 import { minutesToTime } from '@/utils/scheduleTime';
 
@@ -42,6 +45,10 @@ export type WeekMapCell = {
   /** Antal fler schemapass som hör till kolumnen. */
   more: number;
   mine: boolean;
+  /** Vems passet är, enligt schemat och användarens rättelse. */
+  owner: Owner;
+  /** Användaren har rättat schemat för passet. */
+  overridden: boolean;
   present: number;
   /** Ingen är markerad i arket och ingen är tillagd för hand. */
   empty: boolean;
@@ -65,6 +72,8 @@ export type WeekMapInput = {
   notes: NotesStore;
   weekKey: string;
   now: Date;
+  /** Användarens rättelser av vems passen är. */
+  passOwners?: PassOwners;
 };
 
 const sameDate = (a: Date, b: Date) =>
@@ -83,6 +92,7 @@ function notesFor(notes: NotesStore, key: string, sheets: Sheets, classes: strin
 /** Veckans dagar med en ruta per kolumn i arket, för de valda klasserna. */
 export function weekMapDays(input: WeekMapInput): WeekMapDay[] {
   const { sheets, allClasses, chosen, classNames, weekEntries, myName, notes, weekKey, now } = input;
+  const passOwners = input.passOwners ?? {};
   const monday = weekMonday(weekKey) ?? now;
   const days = combineSheets(sheets, allClasses).days;
   return days.map(day => {
@@ -95,13 +105,15 @@ export function weekMapDays(input: WeekMapInput): WeekMapDay[] {
 
     const present = (pass: PassChoice, key: string) =>
       roster(table, { klass: 'all', day, pass, added: notes[key]?.added ?? [] }).present.length;
+    const ownerOf = (entries: ScheduledEntry[], key: string) => {
+      const override = overrideFor(passOwners, key, selected);
+      return { owner: passOwner(scheduleOwner(weekEntries ? entries : null, myName), override), overridden: override !== undefined };
+    };
 
     // En rad per kolumn, och vilket heldagspass den ensam visar (för ihopslagningen).
     const rows = dayCols.map(col => {
-      const shown = sortForDisplay(
-        entriesForClasses(entriesForColumn(col, dayCols, dayEntries), classNames, selected),
-        myName,
-      );
+      const inColumn = entriesForColumn(col, dayCols, dayEntries);
+      const shown = sortForDisplay(entriesForClasses(inColumn, classNames, selected), myName);
       const first = shown[0];
       const key = sessionKey(table, day, col.id, monday);
       const count = present(col.id, key);
@@ -114,6 +126,7 @@ export function weekMapDays(input: WeekMapInput): WeekMapDay[] {
         teachers: first ? splitTeacherNames(first.teacher) : [],
         more: Math.max(0, shown.length - 1),
         mine: !!first && isMine(first, myName),
+        ...ownerOf(entriesForOwner(inColumn, classNames, selected), key),
         present: count,
         empty: count === 0,
         hasNotes: notesFor(notes, key, sheets, selected),
@@ -141,6 +154,7 @@ export function weekMapDays(input: WeekMapInput): WeekMapDay[] {
         columns: group.map(c => c.pass),
         letters: `${group[0].letters}–${group[group.length - 1].letters}`,
         time: `${start.fullDay.startTime}–${start.fullDay.endTime}`,
+        ...ownerOf(entriesForOwner([start.fullDay], classNames, selected), key),
         present: count,
         empty: count === 0,
         hasNotes: notesFor(notes, key, sheets, selected) || group.some(c => c.hasNotes),
@@ -174,16 +188,42 @@ export function adjacentPass(days: WeekMapDay[], day: string, pass: PassChoice, 
   return next ? { day: next.day, pass: next.cell.pass } : null;
 }
 
+export type VisibleWeek = { days: WeekMapDay[]; hidden: number };
+
+/**
+ * Kartan i läget Mina pass: andras pass döljs. Det valda passet visas ändå,
+ * så att sidan inte står på ett pass som inte syns.
+ */
+export function visibleCells(days: WeekMapDay[], filter: MineFilter, selected?: { day: string; pass: PassChoice }): VisibleWeek {
+  if (filter === 'all') return { days, hidden: 0 };
+  let hidden = 0;
+  const out = days.map(d => ({
+    ...d,
+    cells: d.cells.filter(cell => {
+      const keep = shownAsMine(cell.owner) || (!!selected && selected.day === d.day && isCellSelected(cell, selected.pass));
+      if (!keep) hidden++;
+      return keep;
+    }),
+  }));
+  return { days: out, hidden };
+}
+
 export type MapWeek = { week: string; hasNotes: boolean };
 
 /**
  * Veckorna i kartans veckorad: de som har ett ark eller noteringar, och den
  * här veckan. Äldst först.
  */
-export function mapWeeks(tables: Record<string, Sheets>, notes: NotesStore, currentWeek: string): MapWeek[] {
+export function mapWeeks(
+  tables: Record<string, Sheets>,
+  notes: NotesStore,
+  currentWeek: string,
+  /** Säger om passet är andras. Deras noteringar ger ingen prick. */
+  isOthers?: (key: string) => boolean,
+): MapWeek[] {
   const withNotes = new Set(
     Object.keys(notes)
-      .filter(k => noteEntries(notes[k]).length > 0)
+      .filter(k => noteEntries(notes[k]).length > 0 && !isOthers?.(k))
       .map(weekOfSession)
       .filter((w): w is string => !!w),
   );

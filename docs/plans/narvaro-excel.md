@@ -29,7 +29,10 @@ Vecka, Datum, Dag, Start, Slut, Pass i arket, Klass, Ämne, Schemapass,
 Lärare, Sal, Innehåll, Passnamn, Elev, Skola, Närvarande, Grupp, Gruppnamn,
 Arkets vecka, en kolumn per stämpel, Notering. (Gruppnamn tillkom
 2026-11-26 med de sparade gruppindelningarna, se
-[narvaro-sparade-grupper.md](narvaro-sparade-grupper.md).)
+[narvaro-sparade-grupper.md](narvaro-sparade-grupper.md).) Kolumnen **Mitt pass** (`1` när passet är
+användarens enligt schemat eller en rättelse) tillkom 2026-12-01 efter
+Arkets vecka, och filen tar bara med passen som kryssats i exportens
+passlista, se [narvaro-mina-pass.md](narvaro-mina-pass.md).
 
 - **Datum** är ett riktigt datum och **Start** och **Slut** riktiga
   klockslag, så att de sorterar rätt. Tiden är schemapassets, annars arkets

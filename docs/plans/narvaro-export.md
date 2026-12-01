@@ -19,6 +19,10 @@ noteringarna går att härleda till rätt pass.
 "Kopiera veckan" fanns redan, men gav bara datum, tid och noteringar för en
 vecka.
 
+Ändrat 2026-12-01: veckorna väljs inte längre i dialogen. Den är en
+passlista med sökning, och rubriken börjar med schemats titel och innehåll.
+Se [narvaro-mina-pass.md](narvaro-mina-pass.md).
+
 ## 2. Beslut
 
 | Fråga | Beslut |

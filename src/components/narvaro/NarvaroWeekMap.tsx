@@ -7,13 +7,16 @@ import { chip } from '@/components/narvaro/chip';
 import { ScheduleNamePicker } from '@/components/narvaro/NarvaroScheduleLine';
 import { cn } from '@/lib/utils';
 import type { PassChoice } from '@/utils/narvaro';
+import type { MineFilter } from '@/utils/narvaroMine';
 import { MapWeek, WeekMapCell, WeekMapDay, WeekMapMode, isCellSelected } from '@/utils/narvaroWeekMap';
 
 /**
  * Veckokartan överst i Närvarorutor: en ruta per kolumn i arket och
  * veckodag, med schemats namn på passet. Klick väljer dag och pass.
  * Hopfälld visar den bara den valda dagen. Logiken finns i
- * `utils/narvaroWeekMap.ts`; se docs/plans/narvaro-veckokarta.md.
+ * `utils/narvaroWeekMap.ts`; se docs/plans/narvaro-veckokarta.md. Läget
+ * Mina pass döljer andras pass (docs/plans/narvaro-mina-pass.md); sidan
+ * skickar in de rutor som ska synas.
  */
 
 type Props = {
@@ -41,6 +44,11 @@ type Props = {
   onChooseName: (name: string) => void;
   /** Veckans schema finns (annars förklaras det under kartan). */
   hasSchedule: boolean;
+  /** Mina pass eller alla. Saknas det visas inget reglage. */
+  filter?: MineFilter;
+  onFilter?: (filter: MineFilter) => void;
+  /** Antal rutor som döljs i läget Mina pass. */
+  hidden?: number;
 };
 
 const shortDay = (day: string) => day.slice(0, 3);
@@ -71,6 +79,11 @@ function Cell({ cell, selected, onClick, tall }: { cell: WeekMapCell; selected: 
       <span className={cn('text-xs', selected ? 'text-ui-paper opacity-80' : 'text-ui-muted')}>
         {[who, `${cell.present} närv.`].filter(Boolean).join(' · ')}
       </span>
+      {cell.overridden && (
+        <span className={cn('text-2xs italic', selected ? 'text-ui-paper opacity-80' : 'text-ui-muted')}>
+          {cell.owner === 'mine' ? 'Ditt, ändrat av dig' : 'Inte ditt, ändrat av dig'}
+        </span>
+      )}
       {cell.hasNotes && (
         <span
           className={cn('absolute right-2 top-2 h-2 w-2 rounded-full', selected ? 'bg-ui-paper' : 'bg-ui-ink')}
@@ -84,8 +97,32 @@ function Cell({ cell, selected, onClick, tall }: { cell: WeekMapCell; selected: 
 
 export function NarvaroWeekMap({
   days, day, pass, onPick, onDay, mode, onMode, title, weeks, shownWeek, onWeek, onStepWeek, notice,
-  classChips, myName, teacherNames, onChooseName, hasSchedule,
+  classChips, myName, teacherNames, onChooseName, hasSchedule, filter, onFilter, hidden = 0,
 }: Props) {
+  const filterToggle = filter && onFilter && (
+    <div className="flex overflow-hidden rounded-ui-sm border-frame border-ui-line" role="group" aria-label="Visa pass">
+      {(['mine', 'all'] as const).map(f => (
+        <button
+          key={f}
+          type="button"
+          aria-pressed={filter === f}
+          onClick={() => onFilter(f)}
+          title={f === 'mine' ? 'Bara pass där du står i schemat' : 'Alla pass i arket'}
+          className={cn(
+            'px-2.5 py-1 text-xs font-semibold [&+&]:border-l-frame [&+&]:border-ui-line',
+            filter === f ? 'bg-ui-ink text-ui-paper' : 'bg-ui-paper hover:bg-ui-surface-3',
+          )}
+        >
+          {f === 'mine' ? 'Mina pass' : 'Alla'}
+        </button>
+      ))}
+    </div>
+  );
+  const hiddenNote = filter === 'mine' && hidden > 0 && onFilter && (
+    <button type="button" className="underline" onClick={() => onFilter('all')}>
+      {hidden === 1 ? '1 pass dolt' : `${hidden} pass dolda`} · Visa alla
+    </button>
+  );
   const dayHeader = (d: WeekMapDay) => (
     <div className="flex items-baseline justify-between gap-2">
       <span className={cn('font-mono text-2xs font-bold uppercase tracking-widest', d.isToday ? 'text-ui-ink' : 'text-ui-muted')}>
@@ -194,7 +231,11 @@ export function NarvaroWeekMap({
         )}
         <div className="flex flex-col items-end justify-center gap-2">
           {classChips && <div className="flex flex-wrap justify-end gap-1.5">{classChips}</div>}
-          {modeButton}
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {filterToggle}
+            {modeButton}
+          </div>
+          {hiddenNote && <span className="text-xs text-ui-muted">{hiddenNote}</span>}
         </div>
       </section>
     );
@@ -208,6 +249,7 @@ export function NarvaroWeekMap({
         {notice}
         <div className="flex flex-wrap items-center gap-2 lg:ml-auto">
           {classChips}
+          {filterToggle}
           {modeButton}
         </div>
       </div>
@@ -231,6 +273,8 @@ export function NarvaroWeekMap({
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ui-muted">
         <span>Fetstil = dina pass. Prick = noteringar. +N = fler pass samtidigt. Streckad = ingen markerad.</span>
+        {hiddenNote}
+        {filter === 'mine' && !hasSchedule && <span>Inget schema för veckan. Alla pass visas.</span>}
         {hasSchedule
           ? <span className="ml-auto"><ScheduleNamePicker label="Du i schemat:" names={teacherNames} value={myName} onChange={onChooseName} /></span>
           : <span className="ml-auto">Veckan har inget schema. Döp veckans schema till &quot;v. NN&quot; i Schema så kopplas det hit.</span>}

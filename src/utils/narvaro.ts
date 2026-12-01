@@ -68,6 +68,12 @@ export type PassGroups = {
 export type GroupsStore = Record<string, PassGroups>;
 /** Passets nyckel (`sessionKey`) till klassens eget namn på just det passet. */
 export type PassNames = Record<string, Record<string, string>>;
+/**
+ * Användarens rättelser av schemat: passets nyckel (`sessionKey`) till
+ * klassen och om passet är användarens. Gäller bara det tillfället. Se
+ * docs/plans/narvaro-mina-pass.md och `utils/narvaroMine.ts`.
+ */
+export type PassOwners = Record<string, Record<string, boolean>>;
 
 /** `'day'` betyder hela dagen, annars en kolumns id. */
 export type PassChoice = 'day' | string;
@@ -491,6 +497,18 @@ export function renamePassNamesClass(store: PassNames, from: string, to: string)
   return out;
 }
 
+/** Flyttar klassens rättelser till ett nytt klassnamn. */
+export function renamePassOwnersClass(store: PassOwners, from: string, to: string): PassOwners {
+  if (from === to) return store;
+  const out: PassOwners = {};
+  Object.entries(store).forEach(([key, owners]) => {
+    const next = { ...owners };
+    if (from in next) { next[to] = next[from]; delete next[from]; }
+    out[key] = next;
+  });
+  return out;
+}
+
 export type Roster = { present: AttendancePerson[]; absent: AttendancePerson[] };
 
 /** Kryssade i passet (eller något pass under dagen), plus de som lagts till för hand. */
@@ -867,6 +885,21 @@ export function sanitizePassNames(raw: unknown): PassNames {
     Object.entries(names).forEach(([klass, n]) => {
       const name = cleanPassName(str(n));
       if (name) clean[klass] = name;
+    });
+    if (Object.keys(clean).length) out[normalizeSessionKey(rawKey)] = clean;
+  });
+  return out;
+}
+
+/** Bara sanna och falska värden behålls; ett pass utan något tas bort. */
+export function sanitizePassOwners(raw: unknown): PassOwners {
+  if (!isRecord(raw)) return {};
+  const out: PassOwners = {};
+  Object.entries(raw).forEach(([rawKey, owners]) => {
+    if (!isRecord(owners)) return;
+    const clean: Record<string, boolean> = {};
+    Object.entries(owners).forEach(([klass, v]) => {
+      if (typeof v === 'boolean') clean[klass] = v;
     });
     if (Object.keys(clean).length) out[normalizeSessionKey(rawKey)] = clean;
   });
