@@ -61,6 +61,13 @@ describe('regler', () => {
       .toEqual([`Tisdag ${col('Tisdag', 1)} Oliv rule`, `Tisdag ${col('Tisdag', 1)} Rosa rule`]);
     expect(passes(project({ rules: [{ kind: 'text', text: 'docka' }] }), input(dock))).toEqual([]);
     expect(ruleMatches({ kind: 'text', text: '.*' }, dock[0])).toBe(false);
+    // * är vad som helst.
+    expect(passes(project({ rules: [{ kind: 'text', text: 'Dockteater*' }] }), input(dock))).toHaveLength(2);
+    expect(ruleMatches({ kind: 'text', text: 'dock*ater' }, entry('Dockteater grupp 2', 'Tisdag', '12:30', '14:30'))).toBe(true);
+    expect(ruleMatches({ kind: 'text', text: 'dock*ater' }, entry('Docka', 'Tisdag', '12:30', '14:30'))).toBe(false);
+    expect(ruleMatches({ kind: 'text', text: '*pjäs*' }, entry('Tema', 'Tisdag', '12:30', '14:30', 'Dockteater: pjäsen'))).toBe(true);
+    // Bara * träffar inget.
+    expect(ruleMatches({ kind: 'text', text: '**' }, dock[0])).toBe(false);
     expect(ruleMatches({ kind: 'text', text: 'historia: hist' }, entry('Tema', 'Måndag', '08:30', '10:00', 'Historia: Historiebruk'))).toBe(true);
   });
 

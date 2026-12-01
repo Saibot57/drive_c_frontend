@@ -27,6 +27,7 @@ import { Owner, entriesForOwner } from '@/utils/narvaroMine';
 import { Project, ProjectRule, projectOrder, projectTemplateId, templatesKey } from '@/utils/narvaroProjects';
 import { entriesForColumn, entryClasses } from '@/utils/narvaroSchedule';
 import { minutesToTime } from '@/utils/scheduleTime';
+import { wildcardIncludes } from '@/utils/narvaroSearch';
 import { GroupTemplate, applyTemplate } from '@/utils/narvaroTemplates';
 
 /** En vecka som projektens pass räknas för. */
@@ -54,13 +55,16 @@ export type ProjectPass = {
   title: string;
 };
 
-const lower = (s: string | undefined) => (s ?? '').toLocaleLowerCase('sv');
-
-/** Matchar schemapasset regeln? Texten jämförs bokstav för bokstav, aldrig som ett reguljärt uttryck. */
+/**
+ * Matchar schemapasset regeln? Texten får stå var som helst i titeln eller
+ * Innehåll, och `*` är "vad som helst" (som i exportens sökning). Texten
+ * blir aldrig ett reguljärt uttryck.
+ */
 export function ruleMatches(rule: ProjectRule, entry: ScheduledEntry): boolean {
   if (rule.kind === 'time') return entry.day === rule.day && entry.startTime === rule.start;
-  const text = lower(rule.text);
-  return !!text && (lower(entry.title).includes(text) || lower(entry.notes).includes(text));
+  // Bara `*` skulle träffa allt; `cleanRuleText` släpper sådana regler, men en trasig regel ska inte heller göra det.
+  if (!rule.text.replace(/[*\s]/g, '')) return false;
+  return wildcardIncludes(entry.title, rule.text) || wildcardIncludes(entry.notes ?? '', rule.text);
 }
 
 export const inPeriod = (project: Project, week: string) => week >= project.first && week <= project.last;
