@@ -1,6 +1,9 @@
 # Närvarorutor: mina pass och passlistan i exporten
 
-Status: Planerad
+Status: Pågår
+
+Läget 2026-12-01: alla steg 1–5 är byggda. Kvar är proven i avsnitt 8 mot
+riktig backend. Avvikelserna står i avsnitt 10.
 
 Skriven 2026-12-01 efter en intervju med Tobias och en genomgång av hans
 export för v. 45–48 och veckoscheman för v. 45–49 (elevnamnen bytta). Fyra
@@ -242,18 +245,18 @@ Varje steg avslutas med `pnpm exec tsc --noEmit`, `pnpm lint`, `pnpm test`
 och `pnpm build`. Bocka av steget här och uppdatera raden i
 `docs/plans/README.md` i samma PR.
 
-- [ ] **1. Regeln och undantagen.** `narvaroMine.ts`, `PassOwners` i data
+- [x] **1. Regeln och undantagen.** (2026-12-01) `narvaroMine.ts`, `PassOwners` i data
   och veckodokument, med test (ingen lärare är andras, "Alla" räknas inte,
   undantaget vinner, ett tryck tillbaka tar bort undantaget, utan schema
   `'unknown'`).
-- [ ] **2. Kartan och passkortet.** `owner` i `weekMapDays`, reglaget,
+- [x] **2. Kartan och passkortet.** (2026-12-01) `owner` i `weekMapDays`, reglaget,
   "N pass dolda", ‹ › över synliga rutor, knappen i passkortet.
-- [ ] **3. Startpasset, mobilen och veckoraden.** `defaultMyPass`,
+- [x] **3. Startpasset, mobilen och veckoraden.** (2026-12-01) `defaultMyPass`,
   `NarvaroPassChips` med Alla, pricken i `mapWeeks`.
-- [ ] **4. Sökningen.** `narvaroSearch.ts` med test för varje rad i 4.2 och
+- [x] **4. Sökningen.** (2026-12-01) `narvaroSearch.ts` med test för varje rad i 4.2 och
   för det som inte får gå sönder (`Historia: x`, `*`, `"` utan slut,
   `dag: lördag`, tom ruta, bara mellanslag).
-- [ ] **5. Passlistan och exporten.** `exportItems`, `only`, den nya
+- [x] **5. Passlistan och exporten.** (2026-12-01) `exportItems`, `only`, den nya
   rubriken, kolumnen Mitt pass, `NarvaroExportList.tsx` och dialogen.
 
 Steg 1–3 och 4–5 är oberoende och kan bli två PR:er.
@@ -289,3 +292,51 @@ mobilläget.
 ## 10. Avvikelser från planen
 
 Skrivs av sessionen som bygger stegen.
+
+### Steg 1–5 (2026-12-01)
+
+- Byggda i en följd, i samma gren.
+- **Strängare regel för vems passet är.** `entriesForOwner` i
+  `narvaroMine.ts` räknar klassens pass som alla schemapass utom de som
+  namnger en annan känd klass. `entriesForClasses` tar med alla pass så
+  fort ett av dem saknar klass i titeln, och då blev Rosas pass Tobias när
+  bara Oliv och Rosa hade ark ("Tema Grund" känns inte igen som klass, och
+  hans Tema Oliv kom med). Kartans titel och fetstil använder fortfarande
+  `entriesForClasses` och ändras inte här.
+- `PassOwners`, `sanitizePassOwners` och `renamePassOwnersClass` ligger i
+  `narvaro.ts` bredvid `PassNames`, inte i `narvaroMine.ts`, så att
+  `narvaroDocs.ts` inte importerar i en cirkel.
+- Kartans rutor har `owner` och `overridden` utöver `mine`. `mine` styr
+  fortfarande fetstilen (och räknar "Alla" som användarens, som förut).
+  Filtret är en egen funktion, `visibleCells`.
+- Utan schema är passen `'unknown'` och visas i Mina pass. Exportens "Bara
+  mina pass" visar dem också, så att Hela dagen-pass utan schemarad inte
+  försvinner.
+- Mobilen: Pass-chippen får ett streckat chip **Alla (+N)** / **Bara
+  mina** sist i raden, och passvalet en rad **Vems** med knappen. Chippet
+  syns bara när något är dolt eller när Alla är valt.
+- Startpasset sätts också när veckans schema kommer, i samma effekt som
+  väljer klassen användaren har nu, eftersom schemat oftast kommer efter
+  att sidan valt pass första gången.
+- Exporttexten: med **ett** schemapass blir raden under rubriken
+  "Måndag 16/11 · 10.00-11.30 · v. 47 · Kim · Rådhuset", och raderna
+  Schema/Innehåll faller bort (de står i rubriken). Med flera schemapass
+  (nivågrupperna) står datumraden först och Schema-raderna som förut.
+  Rubriken är som förut när veckan saknar schema.
+- Exportdialogen: veckochippen är borttagna och alla veckor med noteringar
+  finns i listan. "Markera alla som visas" blir "Avmarkera alla som visas"
+  när alla är markerade. Bara markerade pass **som syns** exporteras.
+- Sökningen: `stämpel:` med flera ord kräver citattecken
+  (`stämpel: "behöver stöd"`). Ett ensamt minus är text. `tid:` tar också
+  ett klockslag (`tid: 8`, `tid: 10:15`).
+- `Narvaro.tsx` växte med cirka 70 rader, mest koppling (reglaget, knappen,
+  startpasset, veckoradens prick i en `useMemo`). Logiken ligger i
+  `utils/`. Nya komponenter: `NarvaroOwnerButton.tsx` och
+  `NarvaroExportList.tsx` (listan och sökrutan).
+- Provat i webbläsaren mot ett påhittat API med Tobias veckoscheman v. 45–49
+  och påhittade elever i Oliv och Rosa, måndag 30/11 kl. 10.20: Mina pass
+  visar Oliv tre pass och Rosa inget (det valda står kvar), Mitt pass på
+  torsdagens Studieverkstad visar rutan med "Ditt, ändrat av dig",
+  `dag: måndag historia -film dag: lördag` ger rätt chip (lördag gult) och
+  ett pass, Kopiera-texten har schemats titel först, och mobilens passval
+  visar Vems-raden.

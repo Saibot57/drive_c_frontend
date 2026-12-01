@@ -4,10 +4,12 @@ import React from 'react';
 import { chip } from '@/components/narvaro/chip';
 import { cn } from '@/lib/utils';
 import type { AttendanceColumn, PassChoice } from '@/utils/narvaro';
+import { MineFilter, Owner, shownAsMine } from '@/utils/narvaroMine';
 
 /**
  * Dag- och Pass-chippen. På datorn väljs passet i veckokartan; mobilläget
- * behåller chippen i sitt passval.
+ * behåller chippen i sitt passval. I läget Mina pass visas bara
+ * användarens pass och chippet Alla (docs/plans/narvaro-mina-pass.md).
  */
 
 export function ChipRow({ label, children }: { label: string; children: React.ReactNode }) {
@@ -30,9 +32,16 @@ type Props = {
   hasMarks: (col: AttendanceColumn) => boolean;
   /** Pennan för passets namn, sist i Pass-raden. */
   naming?: React.ReactNode;
+  /** Vems kolumnens pass är. Saknas det visas alla. */
+  ownerOf?: (col: AttendanceColumn) => Owner;
+  filter?: MineFilter;
+  onFilter?: (filter: MineFilter) => void;
 };
 
-export function NarvaroPassChips({ days, day, onDay, cols, pass, onPass, hasMarks, naming }: Props) {
+export function NarvaroPassChips({ days, day, onDay, cols, pass, onPass, hasMarks, naming, ownerOf, filter, onFilter }: Props) {
+  const filtering = !!ownerOf && filter === 'mine';
+  const shown = filtering ? cols.filter(c => c.id === pass || shownAsMine(ownerOf(c))) : cols;
+  const hidden = cols.length - shown.length;
   return (
     <>
       <ChipRow label="Dag">
@@ -46,7 +55,7 @@ export function NarvaroPassChips({ days, day, onDay, cols, pass, onPass, hasMark
         <button type="button" className={chip(pass === 'day')} aria-pressed={pass === 'day'} onClick={() => onPass('day')}>
           Hela dagen
         </button>
-        {cols.map(c => {
+        {shown.map(c => {
           const any = hasMarks(c);
           return (
             <button
@@ -62,6 +71,16 @@ export function NarvaroPassChips({ days, day, onDay, cols, pass, onPass, hasMark
             </button>
           );
         })}
+        {ownerOf && onFilter && (hidden > 0 || filter === 'all') && (
+          <button
+            type="button"
+            className={cn(chip(false), 'border-dashed')}
+            onClick={() => onFilter(filter === 'mine' ? 'all' : 'mine')}
+            title={filter === 'mine' ? 'Visa också andras pass' : 'Bara pass där du står i schemat'}
+          >
+            {filter === 'mine' ? `Alla (+${hidden})` : 'Bara mina'}
+          </button>
+        )}
         {naming}
       </ChipRow>
     </>

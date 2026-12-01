@@ -7,6 +7,7 @@ import {
   isCellSelected,
   mapWeeks,
   sanitizeWeekMapMode,
+  visibleCells,
   weekMapDays,
 } from '@/utils/narvaroWeekMap';
 
@@ -101,6 +102,40 @@ describe('weekMapDays', () => {
   });
 });
 
+describe('vems passet är', () => {
+  it('ur schemat för de valda klasserna', () => {
+    expect(dayOf(base(), 'Måndag').cells.map(c => c.owner)).toEqual(['other', 'other', 'other']);
+    expect(dayOf(base({ chosen: ['Rosa'] }), 'Måndag').cells.map(c => c.owner)).toEqual(['mine', 'mine', 'mine']);
+    // Engelska 2 (Kim) bland nivågrupperna gäller också Grund.
+    expect(dayOf(base(), 'Tisdag').cells[1].owner).toBe('mine');
+  });
+
+  it('heldagspasset med "Alla" är andras, utan schema okänt', () => {
+    expect(dayOf(base({ weekEntries: week({ studiebesok: true }) }), 'Torsdag').cells[0].owner).toBe('other');
+    expect(dayOf(base({ weekEntries: null }), 'Måndag').cells.map(c => c.owner)).toEqual(['unknown', 'unknown', 'unknown']);
+  });
+
+  it('rättelsen för passet och klassen vinner', () => {
+    const [b] = dayOf(base(), 'Måndag').cells;
+    const key = '2026-11-16|Måndag|' + b.letters;
+    const cell = dayOf(base({ passOwners: { [key]: { Grund: true } } }), 'Måndag').cells[0];
+    expect([cell.owner, cell.overridden]).toEqual(['mine', true]);
+    expect(dayOf(base({ passOwners: { [key]: { Rosa: true } } }), 'Måndag').cells[0].owner).toBe('other');
+  });
+
+  it('Mina pass döljer andras pass men behåller det valda', () => {
+    const days = weekMapDays(base());
+    const all = visibleCells(days, 'all');
+    expect(all.hidden).toBe(0);
+    const mine = visibleCells(days, 'mine');
+    expect(mine.days[0].cells).toEqual([]);
+    expect(mine.days[1].cells.map(c => c.owner)).toEqual(expect.arrayContaining(['mine']));
+    expect(mine.hidden).toBe(days.flatMap(d => d.cells).filter(c => c.owner === 'other').length);
+    const kept = visibleCells(days, 'mine', { day: 'Måndag', pass: days[0].cells[1].pass });
+    expect(kept.days[0].cells.map(c => c.pass)).toEqual([days[0].cells[1].pass]);
+  });
+});
+
 describe('adjacentPass', () => {
   const days = weekMapDays(base({ weekEntries: week({ studiebesok: true }) }));
   const id = (day: string, i: number) => days.find(d => d.day === day)!.cells[i].pass;
@@ -137,6 +172,13 @@ describe('mapWeeks', () => {
       { week: 'w2026-46', hasNotes: true },
       { week: 'w2026-47', hasNotes: false },
     ]);
+  });
+
+  it('andras pass ger ingen prick', () => {
+    const tables = { 'w2026-46': { Grund: sheet(['A B']) } };
+    const notes: NotesStore = { '2026-11-10|Tisdag|F': note('A B') };
+    expect(mapWeeks(tables, notes, 'w2026-47', () => true)[0]).toEqual({ week: 'w2026-46', hasNotes: false });
+    expect(mapWeeks(tables, notes, 'w2026-47', () => false)[0]).toEqual({ week: 'w2026-46', hasNotes: true });
   });
 });
 
