@@ -338,8 +338,8 @@ export function ruleTimes(weeks: readonly WeekInput[], classes: readonly string[
 export type ProjectExport = {
   /** Veckorna där något projekt har ett eget ark för någon av sina klasser. */
   weeks: string[];
-  /** Projektens pass, för `ExportInput.extra`. */
-  extra: { key: string; classes: string[] }[];
+  /** Projektens pass, för `ExportInput.extra`. Ihop blir klasserna med samma pass en post. */
+  extra: { key: string; classes: string[]; together?: boolean }[];
   /** Passens grupper med projektens lånade grupper. */
   groups: GroupsStore;
   /** Projektens namn för ett pass och dess klasser. */
@@ -369,8 +369,13 @@ export function projectExport(input: {
   });
   // Ett projekts pass bara de veckor där klassen har ett eget ark.
   const own = (week: string, klass: string) => !!tables[week]?.[klass];
-  const extra = projectOrder(projects).flatMap(p => inputs.flatMap(w =>
-    projectPasses(p, w).filter(x => own(w.week, x.klass)).map(x => ({ key: x.key, classes: [x.klass] }))));
+  const extra = projectOrder(projects).flatMap(p => inputs.flatMap(w => {
+    const passes = projectPasses(p, w).filter(x => own(w.week, x.klass));
+    if (!p.together) return passes.map(x => ({ key: x.key, classes: [x.klass] }));
+    const byKey = new Map<string, string[]>();
+    passes.forEach(x => byKey.set(x.key, [...(byKey.get(x.key) ?? []), x.klass]));
+    return Array.from(byKey, ([key, classes]) => ({ key, classes, together: true }));
+  }));
   const index = projectIndex(projects, inputs);
   const names = new Map(projects.map(p => [p.id, p.name]));
   return {

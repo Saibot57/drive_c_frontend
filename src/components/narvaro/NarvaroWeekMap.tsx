@@ -92,7 +92,7 @@ function Cell({ cell, selected, onClick, tall, projectNames }: {
         {[who, `${cell.present} närv.`].filter(Boolean).join(' · ')}
       </span>
       {projects.length > 0 && (
-        <span className="inline-flex items-center gap-1 text-2xs font-semibold">
+        <span className="inline-flex items-center gap-1 text-2xs font-semibold" title={projects.join(', ')}>
           <Layers size={11} aria-hidden />
           {projects[0]}{projects.length > 1 && ` +${projects.length - 1}`}
         </span>

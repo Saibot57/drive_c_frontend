@@ -249,7 +249,12 @@ describe('projectExport', () => {
   it('projektets pass de veckor där klassen har ett eget ark, med lånade grupper och namn', () => {
     const r = run({ [WEEK]: sheets });
     expect(r.weeks).toEqual([WEEK]);
-    expect(r.extra.map(x => `${x.key.split('|')[2]} ${x.classes}`)).toEqual(['K Oliv', 'K Rosa', 'L Oliv', 'L Rosa', 'M Oliv', 'M Rosa']);
+    // Ihop: klasserna med samma pass är en post.
+    expect(r.extra.map(x => `${x.key.split('|')[2]} ${x.classes} ${x.together}`)).toEqual(['K Oliv,Rosa true', 'L Oliv,Rosa true', 'M Oliv,Rosa true']);
+    const apart = projectExport({
+      projects: [{ ...dock, together: false }], templates: [], tables: { [WEEK]: sheets }, groups: {}, schedules: { [WEEK]: week({ studiebesok: true }) },
+    });
+    expect(apart.extra.map(x => `${x.key.split('|')[2]} ${x.classes}`)).toEqual(['K Oliv', 'K Rosa', 'L Oliv', 'L Rosa', 'M Oliv', 'M Rosa']);
     const k = key('Torsdag', 0);
     expect(r.groups[groupsKey(k, ['Oliv', 'Rosa'])]?.groups).toEqual([['Oliv Ett']]);
     expect(r.projectsOf(k, ['Rosa'])).toEqual(['Dockteater']);

@@ -530,6 +530,22 @@ describe('projektens pass (docs/plans/narvaro-projekt.md, avsnitt 16)', () => {
     expect(items.filter(i => i.day === 'Torsdag').map(i => i.start)).toEqual(['08:30', '10:15', '12:30']);
   });
 
+  it('ett pass i ett projekt där klasserna är ihop blir ett stycke', () => {
+    const items = exportItems(input({ extra: [{ key: K, classes: ['Oliv', 'Rosa'], together: true }], projectsOf }));
+    expect(items.filter(i => i.id.startsWith(K)).map(i => i.id)).toEqual([`${K}|Oliv+Rosa`]);
+    const text = exportText(input({ extra: [{ key: K, classes: ['Oliv', 'Rosa'], together: true }] }));
+    expect(text).toContain('Oliv, Rosa');
+    // Har passet grupper för en av klasserna går grupperna före när de täcker lika många.
+    const grouped = exportItems(input({
+      extra: [{ key: K, classes: ['Oliv', 'Rosa'], together: true }],
+      groups: { [`${K}#Oliv+Rosa`]: { groups: [['Oliv Ett', 'Rosa Ett']] } },
+    }));
+    expect(grouped.filter(i => i.id.startsWith(K)).map(i => i.id)).toEqual([`${K}|Oliv+Rosa`]);
+    // Utan together: ett stycke per klass, som förut.
+    const apart = exportItems(input({ extra: [{ key: K, classes: ['Oliv', 'Rosa'] }] }));
+    expect(apart.filter(i => i.id.startsWith(K)).map(i => i.id)).toEqual([`${K}|Oliv`, `${K}|Rosa`]);
+  });
+
   it('projektets namn i passlistan och i kalkylarket', () => {
     const items = exportItems(input({ projectsOf }));
     expect(items.find(i => i.id === '2026-11-16|Måndag|C|Rosa')!.projects).toEqual(['Dockteater']);

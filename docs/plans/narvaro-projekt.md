@@ -5,8 +5,8 @@ Status: Pågår
 Läget 2026-12-01: vision och syfte (avsnitt 1–9) efter en intervju med
 Tobias, och den tekniska planen (avsnitt 10–21). Steg 0 (backend) är byggt
 2026-12-01 (backend #62) och ska ut före frontend. Alla steg 1–7 är byggda
-2026-12-01 (#301). Kvar är Tobias prov mot riktig backend (avsnitt 20) och de öppna
-frågorna i avsnitt 9.
+2026-12-01 (#301). De två öppna frågorna är besvarade (avsnitt 9). Kvar är
+Tobias prov mot riktig backend (avsnitt 20).
 
 Bygger på [narvaro-schemakoppling.md](narvaro-schemakoppling.md),
 [narvaro-veckokarta.md](narvaro-veckokarta.md),
@@ -193,6 +193,8 @@ till ett nytt projekt.
 | Förindelade grupper | En sparad indelning (ihop) eller en per klass (var för sig). Visas av sig själv när passet saknar grupper. |
 | Öppna ett projektpass | Projektets klasser, läget Grupper och projektets namn i rubriken. |
 | Var för sig, båda klasserna samtidigt | Den klass där ditt namn står i schemat, annars den som valdes senast. |
+| Flera projekt på samma pass | Ja. Grupperna tas från det projekt som började först. |
+| Ihop i exporten | Alltid ett stycke per pass, med eller utan grupper. |
 | Projektpass och Mina pass | Oberoende. Ett projektpass räknas inte som ditt och döljs i Mina pass, utom när projektet är **öppnat**. |
 | Andras pass i exporten | Kommer med när arket har kryss, även utan noteringar. |
 | I efterhand | Export, en elev genom projektet, en grupp genom projektet. Eleven och gruppen följs i projektets egen vy. |
@@ -203,14 +205,15 @@ till ett nytt projekt.
 
 ## 9. Öppna frågor
 
-1. **Flera projekt på samma pass.** Tobias vet inte än om det behövs.
-   Datamodellen tillåter det (varje projekt räknar fram sina pass för sig).
-   Gränssnittet visar alla namnen, och grupperna tas från det projekt som
-   började först (avsnitt 13). Behöver det mer, tas det när det händer.
-2. **Ihop i exporten.** Ett pass i ett projekt där klasserna är ihop blir i
-   exporten ett stycke per klass, som andra pass med flera klasser, utom när
-   passet har grupper (då håller exporten ihop grupperna). Ska ett ihop-pass
-   alltid bli ett stycke? Upptäckt i provet 2026-12-01.
+Inga. Frågorna nedan besvarades av Tobias 2026-12-01.
+
+1. **Flera projekt på samma pass: ja.** Ett pass kan höra till flera
+   projekt. Varje projekt räknar fram sina pass för sig. Rubriken och
+   exporten visar alla namnen, kartans ruta det första och "+N" (alla namnen
+   som hjälptext), och grupperna tas från det projekt som började först
+   (avsnitt 13).
+2. **Ihop i exporten: ja.** Ett pass i ett projekt där klasserna är ihop blir
+   alltid ett stycke i exporten, med eller utan grupper.
 
 Besvarat i den tekniska planen: klasser utan ark (avsnitt 12.3) och var
 projekten sparas (avsnitt 11).
@@ -920,3 +923,13 @@ Skrivs av sessionen som bygger stegen.
   markerade med "Projekt: Dockteater" och alla närvarande, även i pass utan
   noteringar. Inga fel i konsolen. Gruppvyn i Följ är inte provad i
   webbläsaren, bara i testerna.
+
+### Svaren på de öppna frågorna (2026-12-01)
+
+- Ihop i exporten: `ExportInput.extra` har `together`, och `projectExport`
+  ger en post per pass med alla klasserna när projektet är ihop.
+  `unitsFor` gör dem till ett stycke; täcker en indelning lika många klasser
+  går grupperna före. Utan `together` blir det ett stycke per klass, som
+  förut.
+- Flera projekt på samma pass krävde ingen ändring i logiken. Kartans ruta
+  har alla projektens namn som hjälptext.
