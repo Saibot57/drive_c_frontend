@@ -347,7 +347,11 @@ Skrivs av sessionen som bygger stegen.
   Rubriken är som förut när veckan saknar schema.
 - Exportdialogen: veckochippen är borttagna och alla veckor med noteringar
   finns i listan. "Markera alla som visas" blir "Avmarkera alla som visas"
-  när alla är markerade. Bara markerade pass **som syns** exporteras.
+  när alla är markerade. Alla markerade pass exporteras, också de som
+  sökningen döljer; raden säger "varav N dolda av sökningen" och har
+  **Avmarkera de dolda** (rättat 2026-12-01 efter Codex granskning av #299;
+  först exporterades bara de som syntes, och dolda markeringar föll bort
+  tyst).
 - Sökningen: `stämpel:` med flera ord kräver citattecken
   (`stämpel: "behöver stöd"`). Ett ensamt minus är text. `tid:` tar också
   ett klockslag (`tid: 8`, `tid: 10:15`).
