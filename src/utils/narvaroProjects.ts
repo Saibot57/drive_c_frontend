@@ -69,6 +69,23 @@ export const newProjectId = newTemplateId;
 /** Klasserna som de står i slutet av `groupsKey`: sorterade och med `+` emellan. */
 export const templatesKey = (classes: readonly string[]) => [...classes].sort().join('+');
 
+/**
+ * Indelningen för klasserna i ett pass. Ihop gäller en indelning för alla
+ * projektets klasser, också när någon av dem saknar passet. Var för sig har
+ * varje klass sin.
+ */
+export const projectTemplateId = (project: Project, unit: readonly string[]): string | undefined =>
+  project.templates[project.together ? templatesKey(project.classes) : templatesKey(unit)];
+
+/** Indelningarna städade efter klasserna: en för alla ihop, annars en per klass i projektet. */
+export function normalizeProjectTemplates(project: Project): Record<string, string> {
+  if (project.together) {
+    const id = project.templates[templatesKey(project.classes)] ?? Object.values(project.templates)[0];
+    return id ? { [templatesKey(project.classes)]: id } : {};
+  }
+  return Object.fromEntries(project.classes.filter(k => project.templates[k]).map(k => [k, project.templates[k]]));
+}
+
 const WEEK = /^w\d{4}-\d{2}$/;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 /** `ÅÅÅÅ-MM-DD|Dag|Kolumn`. Hela dagen (`…|dag`) är aldrig ett projektpass. */
@@ -205,3 +222,56 @@ export function pruneProjects(list: readonly Project[], isGone: (key: string) =>
 export function projectOrder(list: readonly Project[]): Project[] {
   return [...list].sort((a, b) => a.first.localeCompare(b.first) || a.updatedAt.localeCompare(b.updatedAt) || a.id.localeCompare(b.id));
 }
+
+/* ---------- listan ---------- */
+
+export function emptyProject(id: string, classes: readonly string[], week: string, now: Date): Project {
+  return {
+    id,
+    name: 'Nytt projekt',
+    classes: classes.filter(Boolean),
+    together: true,
+    first: week,
+    last: week,
+    rules: [],
+    added: {},
+    removed: {},
+    templates: {},
+    updatedAt: now.toISOString(),
+  };
+}
+
+/** Ersätter projektet med samma id, eller lägger till det. */
+export function upsertProject(list: readonly Project[], project: Project): Project[] {
+  return list.some(p => p.id === project.id) ? list.map(p => (p.id === project.id ? project : p)) : [...list, project];
+}
+
+export const removeProject = (list: readonly Project[], id: string): Project[] => list.filter(p => p.id !== id);
+
+export type ProjectStatus = 'ongoing' | 'upcoming' | 'ended';
+
+/** Pågår, kommande eller avslutat, efter perioden och veckan (`w2026-47`). */
+export function projectStatus(project: Project, week: string): ProjectStatus {
+  if (week < project.first) return 'upcoming';
+  if (week > project.last) return 'ended';
+  return 'ongoing';
+}
+
+/**
+ * Ett nytt projekt med samma inställningar, utan klickade och borttagna pass.
+ * Används som förlaga.
+ */
+export function copyProject(project: Project, id: string, now: Date): Project {
+  return {
+    ...project,
+    id,
+    name: cleanProjectName(`${project.name} (kopia)`),
+    added: {},
+    removed: {},
+    updatedAt: now.toISOString(),
+  };
+}
+
+/** Vilket projekt kartan och mobilen visar, per enhet. Ett id, ingen personuppgift. */
+export const OPEN_PROJECT_KEY = 'narvaro.openProject.v1';
+export const sanitizeOpenProject = (raw: unknown): string => (typeof raw === 'string' ? raw.slice(0, 100) : '');

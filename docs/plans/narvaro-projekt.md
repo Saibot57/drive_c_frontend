@@ -4,8 +4,9 @@ Status: Pågår
 
 Läget 2026-12-01: vision och syfte (avsnitt 1–9) efter en intervju med
 Tobias, och den tekniska planen (avsnitt 10–21). Steg 0 (backend) är byggt
-2026-12-01 (backend #62) och ska ut före frontend. Steg 1–3 (modellen,
-sparningen och grupperna) är byggda 2026-12-01. Kvar är steg 4–7.
+2026-12-01 (backend #62) och ska ut före frontend. Steg 1–5 (modellen,
+sparningen, grupperna, att skapa projekt och kartan) är byggda 2026-12-01.
+Kvar är steg 6–7.
 
 Bygger på [narvaro-schemakoppling.md](narvaro-schemakoppling.md),
 [narvaro-veckokarta.md](narvaro-veckokarta.md),
@@ -763,9 +764,9 @@ och `pnpm build`. Bocka av steget här och uppdatera raden i
 - [x] **3. Grupperna.** (2026-12-01) `effectiveGroups`, `withProjectGroups`,
   `PassGroups.project`, `trimSessions` med `keep`, kopplingen i
   `Narvaro.tsx` och mobilen, med test (13.4).
-- [ ] **4. Skapa och ändra.** `NarvaroProjects.tsx`, knappen Projekt,
+- [x] **4. Skapa och ändra.** (2026-12-01) `NarvaroProjects.tsx`, knappen Projekt,
   `NarvaroProjectButton.tsx`.
-- [ ] **5. Kartan och det öppnade projektet.** `projects` i rutorna,
+- [x] **5. Kartan och det öppnade projektet.** (2026-12-01) `projects` i rutorna,
   heldagarna, `narvaro.openProject.v1`, `visibleCells` med projekt,
   `openPass`, mobilens passval och passchip, med test (15.6).
 - [ ] **6. Exporten.** `extra`, `projectsOf`, kolumnen Projekt, `projekt:`
@@ -839,3 +840,44 @@ Skrivs av sessionen som bygger stegen.
   eftersom de syns i passet.
 - Inte provat i webbläsaren: ett projekt går inte att skapa förrän i steg 4.
   Sidan utan projekt beter sig som förut (alla tester gröna).
+
+### Steg 4–5 (2026-12-01)
+
+- Ny logik med test: `projectPreview` (passen med de borttagna markerade,
+  för redigeringen), `setProjectPasses` (passkortets Lägg till och Ta bort),
+  `pickProjectPass` (projektet och klasserna när ett pass väljs),
+  `weekOffset`, `weeksBetween` och `ruleTimes` i `narvaroProjectPasses.ts`;
+  `emptyProject`, `upsertProject`, `removeProject`, `projectStatus`,
+  `copyProject`, `OPEN_PROJECT_KEY` och `sanitizeOpenProject` i
+  `narvaroProjects.ts`. `ProjectPass` har också `start` och `title`.
+- **Ihop har en indelning för alla projektets klasser**, också i ett pass där
+  någon klass saknas (`projectTemplateId`). Avsnitt 13.1 slog upp den på
+  klasserna som har passet, och då fick ett sådant pass inga grupper.
+  `normalizeProjectTemplates` städar indelningarna när klasserna eller ihop
+  och var för sig ändras.
+- `useNarvaroProjects` har uppslaget (flyttat från `Narvaro.tsx`), det
+  öppnade projektet, namnen, `projectsAt`, kartans klasser och filter och
+  `pick`. `exportExtras` kommer i steg 6.
+- Kartan: en heldagsruta som inte slås ihop får sin kolumns tid i stället för
+  heldagens start (`weekMapDays`), annars stod 08:30 på alla. Gäller också
+  utan projekt när ett heldagspass står ensamt i en kolumn.
+- Med öppnat projekt säger raden under kartan "N pass utanför projektet
+  dolda · Stäng projektet", inte "Visa alla".
+- Listan visar inte antal pass, eftersom det kräver alla veckors scheman för
+  alla projekt. Antalet syns i redigeringen.
+- Redigeringen har ingen knapp **Ny indelning…**. En text pekar till
+  Hantera indelningar. Knapparna **Följ** och **Exportera** kommer i steg 6
+  och 7.
+- Veckolistorna i redigeringen går från 20 veckor bakåt till 40 framåt (inte
+  4 bakåt), så att ett projekt som redan pågått kan läggas in i efterhand.
+- Mobilen: raden **Projekt** i passvalet har de projekt som pågår eller är
+  kommande och passkortets projektknapp. Passchippen får **Stäng projektet**.
+- Rubriken får projektets namn bara för ett pass, inte för Hela dagen.
+- Provat i webbläsaren mot ett påhittat API (2026-12-01, vecka 49, två klasser
+  med påhittade namn, en heldag "Dockteater" i schemat): ett nytt projekt med
+  textregeln visar torsdagens tre pass, Öppna visar dem i kartan med rätt
+  tider och döljer de andra 13, ett pass öppnas i Grupper med "Dockteater ·
+  Torsdag 3/12 · 8.30-10.00", projektknappen erbjuder Ta bort ur, Stäng
+  projektet ger Mina pass tillbaka, och mobilens passval har raden Projekt.
+  Inga fel i konsolen. **Lånade grupper är inte provade i webbläsaren**,
+  bara i testerna.

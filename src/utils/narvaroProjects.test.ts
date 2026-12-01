@@ -4,7 +4,15 @@ import {
   MAX_PROJECT_RULES,
   MAX_PROJECTS,
   Project,
+  copyProject,
+  emptyProject,
+  projectStatus,
+  removeProject,
+  sanitizeOpenProject,
+  upsertProject,
   isProjectPassKey,
+  normalizeProjectTemplates,
+  projectTemplateId,
   projectOrder,
   pruneProjects,
   renameProjectsClass,
@@ -138,5 +146,57 @@ describe('ändringar', () => {
     const b = project({ id: 'b', first: 'w2026-45', updatedAt: '2026-11-02' });
     const c = project({ id: 'c', first: 'w2026-45', updatedAt: '2026-11-01' });
     expect(projectOrder([a, b, c]).map(p => p.id)).toEqual(['c', 'b', 'a']);
+  });
+});
+
+describe('listan', () => {
+  const now = new Date(2026, 10, 16);
+
+  it('ett nytt projekt utan ark utan klass', () => {
+    const p = emptyProject('n', ['Rosa', ''], 'w2026-47', now);
+    expect(p).toMatchObject({ classes: ['Rosa'], first: 'w2026-47', last: 'w2026-47', together: true, rules: [] });
+  });
+
+  it('lägger till, ersätter och tar bort', () => {
+    const a = project({ id: 'a' });
+    let list = upsertProject([], a);
+    list = upsertProject(list, { ...a, name: 'Nytt' });
+    expect(list.map(p => p.name)).toEqual(['Nytt']);
+    expect(removeProject(list, 'a')).toEqual([]);
+  });
+
+  it('pågår, kommande och avslutat', () => {
+    const p = project({ first: 'w2026-45', last: 'w2026-49' });
+    expect(projectStatus(p, 'w2026-44')).toBe('upcoming');
+    expect(projectStatus(p, 'w2026-45')).toBe('ongoing');
+    expect(projectStatus(p, 'w2026-49')).toBe('ongoing');
+    expect(projectStatus(p, 'w2026-50')).toBe('ended');
+  });
+
+  it('en kopia har samma inställningar men inga klickade eller borttagna pass', () => {
+    const p = project({ added: { '2026-11-02|Måndag|B': ['Rosa'] }, removed: { '2026-11-09|Måndag|B': ['Rosa'] } });
+    const c = copyProject(p, 'ny', now);
+    expect(c).toMatchObject({ id: 'ny', name: 'Dockteater (kopia)', rules: p.rules, classes: p.classes, added: {}, removed: {} });
+  });
+
+  it('det öppnade projektet är ett id eller tomt', () => {
+    expect(sanitizeOpenProject('p1')).toBe('p1');
+    expect(sanitizeOpenProject(3)).toBe('');
+  });
+});
+
+describe('indelningarna', () => {
+  it('ihop: en för alla klasser, också när en klass saknar passet', () => {
+    const p = project({ together: true, classes: ['Rosa', 'Oliv'], templates: { 'Oliv+Rosa': 't' } });
+    expect(projectTemplateId(p, ['Rosa'])).toBe('t');
+    expect(projectTemplateId({ ...p, together: false }, ['Rosa'])).toBeUndefined();
+  });
+
+  it('städas efter klasserna och ihop eller var för sig', () => {
+    const apart = project({ together: false, classes: ['Rosa'], templates: { Rosa: 'r', Oliv: 'o' } });
+    expect(normalizeProjectTemplates(apart)).toEqual({ Rosa: 'r' });
+    // Byte till ihop: den första indelningen gäller alla klasser.
+    expect(normalizeProjectTemplates({ ...apart, together: true, classes: ['Rosa', 'Grund'] })).toEqual({ 'Grund+Rosa': 'r' });
+    expect(normalizeProjectTemplates({ ...apart, templates: {} })).toEqual({});
   });
 });

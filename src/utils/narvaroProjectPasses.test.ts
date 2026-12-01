@@ -7,6 +7,12 @@ import { Project } from '@/utils/narvaroProjects';
 import {
   WeekInput,
   effectiveGroups,
+  pickProjectPass,
+  projectPreview,
+  ruleTimes,
+  setProjectPasses,
+  weekOffset,
+  weeksBetween,
   projectClasses,
   projectHit,
   projectIndex,
@@ -157,5 +163,74 @@ describe('grupperna', () => {
     expect(Object.keys(out)).toHaveLength(2);
     // Utan indelning: samma objekt.
     expect(withProjectGroups(stored, [{ ...apart, templates: {} }], templates, [input()])).toBe(stored);
+  });
+});
+
+describe('redigeringen', () => {
+  const rule = project({ rules: [{ kind: 'time', day: 'Måndag', start: '08:30' }] });
+
+  it('passen har schemats titel och start', () => {
+    const [oliv] = projectPasses(rule, input());
+    expect([oliv.title, oliv.start]).toEqual(['Tema Oliv', '08:30']);
+    const [utan] = projectPasses(project({ added: { [key('Måndag', 1)]: ['Oliv'] } }), input(null));
+    expect([utan.title, utan.start]).toEqual(['10.00-11.30', '10:00']);
+  });
+
+  it('förhandsvisningen visar borttagna pass, markerade', () => {
+    const p = { ...rule, removed: { [key('Måndag', 0)]: ['Rosa'] } };
+    expect(projectPreview(p, input()).map(x => `${x.klass} ${x.removed}`)).toEqual(['Oliv false', 'Rosa true']);
+  });
+
+  it('ta bort ett regelpass skriver removed, lägg till igen tar bort det', () => {
+    const k = key('Måndag', 0);
+    const off = setProjectPasses(rule, input(), [k], ['Rosa'], false);
+    expect(off.removed).toEqual({ [k]: ['Rosa'] });
+    expect(off.added).toEqual({});
+    const on = setProjectPasses(off, input(), [k], ['Rosa'], true);
+    expect(on.removed).toEqual({});
+    expect(on.added).toEqual({});
+  });
+
+  it('lägg till och ta bort ett klickat pass, bara för projektets klasser', () => {
+    const k = key('Onsdag', 1);
+    const on = setProjectPasses(rule, input(), [k], ['Oliv', 'Grund'], true);
+    expect(on.added).toEqual({ [k]: ['Oliv'] });
+    expect(setProjectPasses(on, input(), [k], ['Oliv'], false).added).toEqual({});
+  });
+
+  it('veckor framåt, bakåt och över årsskiftet', () => {
+    expect(weekOffset('w2026-47', 2)).toBe('w2026-49');
+    expect(weekOffset('w2026-52', 2)).toBe('w2027-01');
+    expect(weekOffset('w2027-01', -1)).toBe('w2026-53');
+    expect(weeksBetween('w2026-52', 'w2027-02')).toEqual(['w2026-52', 'w2026-53', 'w2027-01', 'w2027-02']);
+    expect(weeksBetween('w2026-49', 'w2026-47')).toEqual([]);
+  });
+
+  it('tidsförslag ur schemat för klasserna', () => {
+    expect(ruleTimes([input()], ['Oliv'], 'Måndag')).toEqual(['08:30', '10:00', '10:15', '11:30', '12:30', '14:00', '14:15']);
+    expect(ruleTimes([input(null)], ['Oliv'], 'Måndag')).toEqual([]);
+  });
+});
+
+describe('pickProjectPass', () => {
+  const apart = project({ id: 'isar', rules: [{ kind: 'time', day: 'Måndag', start: '08:30' }] });
+  const together = project({ id: 'ihop', together: true, classes: ['Grund', 'Rosa'], rules: [{ kind: 'time', day: 'Måndag', start: '08:30' }] });
+  const index = projectIndex([apart, together], [input()]);
+  const k = key('Måndag', 0);
+  const pick = (openId: string, shown: string[]) =>
+    pickProjectPass({ index, projects: [apart, together], key: k, openId, shown, chosen: [], ownerOfClass: () => 'other' });
+
+  it('det öppnade projektet går först', () => {
+    expect(pick('ihop', ['Oliv'])).toMatchObject({ project: { id: 'ihop' }, classes: ['Grund', 'Rosa'] });
+    expect(pick('isar', ['Grund'])).toMatchObject({ project: { id: 'isar' }, classes: ['Oliv'] });
+  });
+
+  it('annars det första som har passet för kartans klasser', () => {
+    expect(pick('', ['Grund'])).toMatchObject({ project: { id: 'ihop' } });
+    expect(pick('', ['Oliv'])).toMatchObject({ project: { id: 'isar' }, classes: ['Oliv'] });
+  });
+
+  it('null utanför projekten', () => {
+    expect(pickProjectPass({ index, projects: [apart], key: key('Måndag', 1), openId: '', shown: ['Oliv'], chosen: [], ownerOfClass: () => 'other' })).toBeNull();
   });
 });

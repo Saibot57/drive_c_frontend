@@ -22,10 +22,11 @@ import {
   groupsKey,
   sessionKey,
 } from '@/utils/narvaro';
-import { Sheets, weekMonday } from '@/utils/narvaroDocs';
+import { Sheets, isoWeekKey, weekMonday } from '@/utils/narvaroDocs';
 import { Owner, entriesForOwner } from '@/utils/narvaroMine';
-import { Project, ProjectRule, projectOrder, templatesKey } from '@/utils/narvaroProjects';
+import { Project, ProjectRule, projectOrder, projectTemplateId, templatesKey } from '@/utils/narvaroProjects';
 import { entriesForColumn } from '@/utils/narvaroSchedule';
+import { minutesToTime } from '@/utils/scheduleTime';
 import { GroupTemplate, applyTemplate } from '@/utils/narvaroTemplates';
 
 /** En vecka som projektens pass räknas för. */
@@ -47,6 +48,10 @@ export type ProjectPass = {
   klass: string;
   /** Med av en regel, eller klickat. */
   via: 'rule' | 'added';
+  /** "08:30": schemapassets start, annars kolumnens, annars tomt. */
+  start: string;
+  /** Schemapassets titel, annars arkets passtext. */
+  title: string;
 };
 
 const lower = (s: string | undefined) => (s ?? '').toLocaleLowerCase('sv');
@@ -60,31 +65,79 @@ export function ruleMatches(rule: ProjectRule, entry: ScheduledEntry): boolean {
 
 export const inPeriod = (project: Project, week: string) => week >= project.first && week <= project.last;
 
-/** Projektets pass en vecka, sorterade på datum, kolumn och klassernas ordning i projektet. */
-export function projectPasses(project: Project, input: WeekInput): ProjectPass[] {
+type Candidate = ProjectPass & { order: number; removed: boolean };
+
+/** Alla pass som regler eller klick pekar ut, också de borttagna. */
+function candidates(project: Project, input: WeekInput): Candidate[] {
   const monday = weekMonday(input.week);
   if (!monday) return [];
   const useRules = inPeriod(project, input.week) && !!input.weekEntries && project.rules.length > 0;
-  const out: (ProjectPass & { order: number })[] = [];
+  const out: Candidate[] = [];
   project.classes.forEach((klass, ki) => {
     if (!input.sheets[klass]) return;
     const table = combineSheets(input.sheets, [klass]);
     table.days.forEach(day => {
       const dayCols = dayColumns(table, day);
-      const dayEntries = useRules ? input.weekEntries!.filter(e => e.day === day) : [];
+      const dayEntries = input.weekEntries ? input.weekEntries.filter(e => e.day === day) : [];
       dayCols.forEach(col => {
         const key = sessionKey(table, day, col.id, monday);
-        if (project.removed[key]?.includes(klass)) return;
-        const byRule = useRules && entriesForOwner(entriesForColumn(col, dayCols, dayEntries), input.classNames, [klass])
-          .some(e => project.rules.some(r => ruleMatches(r, e)));
-        const byClick = !byRule && !!project.added[key]?.includes(klass);
-        if (byRule || byClick) out.push({ key, day, pass: col.id, klass, via: byRule ? 'rule' : 'added', order: col.index * 100 + ki });
+        const entries = entriesForOwner(entriesForColumn(col, dayCols, dayEntries), input.classNames, [klass]);
+        const matched = useRules ? entries.find(e => project.rules.some(r => ruleMatches(r, e))) : undefined;
+        const byClick = !matched && !!project.added[key]?.includes(klass);
+        if (!matched && !byClick) return;
+        const entry = matched ?? entries[0];
+        out.push({
+          key,
+          day,
+          pass: col.id,
+          klass,
+          via: matched ? 'rule' : 'added',
+          // Kolumnens tid först: ett heldagspass står för flera kolumner.
+          start: col.time ? minutesToTime(col.time[0]) : entry?.startTime ?? '',
+          title: entry?.title.trim() || col.pass,
+          order: col.index * 100 + ki,
+          removed: !!project.removed[key]?.includes(klass),
+        });
       });
     });
   });
-  return out
-    .sort((a, b) => a.key.slice(0, 10).localeCompare(b.key.slice(0, 10)) || a.order - b.order)
-    .map(p => ({ key: p.key, day: p.day, pass: p.pass, klass: p.klass, via: p.via }));
+  return out.sort((a, b) => a.key.slice(0, 10).localeCompare(b.key.slice(0, 10)) || a.order - b.order);
+}
+
+const strip = (c: Candidate): ProjectPass =>
+  ({ key: c.key, day: c.day, pass: c.pass, klass: c.klass, via: c.via, start: c.start, title: c.title });
+
+/** Projektets pass en vecka, sorterade på datum, kolumn och klassernas ordning i projektet. */
+export function projectPasses(project: Project, input: WeekInput): ProjectPass[] {
+  return candidates(project, input).filter(c => !c.removed).map(strip);
+}
+
+/** Passen som reglerna och klicken pekar ut, med de borttagna markerade. För redigeringen. */
+export function projectPreview(project: Project, input: WeekInput): (ProjectPass & { removed: boolean })[] {
+  return candidates(project, input).map(c => ({ ...strip(c), removed: c.removed }));
+}
+
+/**
+ * Lägger till eller tar bort passen (nycklarna) för klasserna. Ett pass som en
+ * regel tar med tas bort med `removed`; ett klickat tas bort ur `added`. Att
+ * lägga till ett borttaget regelpass tar bort det ur `removed`.
+ */
+export function setProjectPasses(project: Project, input: WeekInput, keys: readonly string[], classes: readonly string[], include: boolean): Project {
+  const byRule = new Set(candidates({ ...project, added: {}, removed: {} }, input).map(c => `${c.key}\u0000${c.klass}`));
+  const added = { ...project.added };
+  const removed = { ...project.removed };
+  const put = (store: Record<string, string[]>, key: string, klass: string, on: boolean) => {
+    const list = store[key] ?? [];
+    const next = on ? Array.from(new Set([...list, klass])) : list.filter(k => k !== klass);
+    if (next.length) store[key] = next;
+    else delete store[key];
+  };
+  keys.forEach(key => classes.filter(k => project.classes.includes(k)).forEach(klass => {
+    const rule = byRule.has(`${key}\u0000${klass}`);
+    put(removed, key, klass, !include && rule);
+    put(added, key, klass, include && !rule);
+  }));
+  return { ...project, added, removed };
 }
 
 /* ---------- uppslag ---------- */
@@ -184,7 +237,7 @@ export function effectiveGroups(input: {
   const project = units[0]?.project.id ?? ids[0];
   if (stored) return { pass: stored, borrowed: false, ...(project && { project }) };
   for (const { project: p, unit } of units) {
-    const template = templates.find(t => t.id === p.templates[templatesKey(unit)]);
+    const template = templates.find(t => t.id === projectTemplateId(p, unit));
     if (template) return { pass: applyTemplate(template, combineSheets(sheets, unit).people), borrowed: true, project: p.id };
   }
   return { pass: null, borrowed: false, ...(project && { project }) };
@@ -220,11 +273,61 @@ export function withProjectGroups(
     units.forEach((list, key) => list.forEach(unit => {
       const gk = groupsKey(key, unit);
       if (out[gk]) return;
-      const template = templates.find(t => t.id === project.templates[templatesKey(unit)]);
+      const template = templates.find(t => t.id === projectTemplateId(project, unit));
       if (!template) return;
       const people: AttendancePerson[] = combineSheets(week.sheets, unit).people;
       add(gk, { ...applyTemplate(template, people), project: project.id });
     }));
   }));
   return out;
+}
+
+/* ---------- att öppna ett projektpass ---------- */
+
+/**
+ * Projektet och klasserna när användaren väljer ett pass. Det öppnade
+ * projektet går först; annars det första projektet som har passet för någon
+ * av klasserna i kartan. Null när passet inte hör till något projekt.
+ */
+export function pickProjectPass(input: {
+  index: ProjectIndex;
+  projects: readonly Project[];
+  key: string;
+  openId: string;
+  /** Klasserna kartan visar. */
+  shown: readonly string[];
+  chosen: readonly string[];
+  ownerOfClass: (klass: string) => Owner;
+}): { project: Project; classes: string[] } | null {
+  const { index, projects, key, openId, shown, chosen, ownerOfClass } = input;
+  const hits = (index.get(key) ?? []).filter(h => h.id === openId || h.classes.some(k => shown.includes(k)));
+  const hit = hits.find(h => h.id === openId) ?? hits[0];
+  const project = hit && projects.find(p => p.id === hit.id);
+  if (!hit || !project) return null;
+  const classes = projectClasses({ project, hit: hit.classes, chosen, ownerOfClass });
+  return classes.length ? { project, classes } : null;
+}
+
+/* ---------- veckor och tider för redigeringen ---------- */
+
+/** Veckan `n` veckor före (negativt) eller efter. */
+export function weekOffset(week: string, n: number): string {
+  const monday = weekMonday(week);
+  if (!monday) return week;
+  return isoWeekKey(new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 7 * n));
+}
+
+/** Veckorna från `first` till och med `last`, högst `max`. */
+export function weeksBetween(first: string, last: string, max = 60): string[] {
+  const out: string[] = [];
+  for (let w = first; w <= last && out.length < max; w = weekOffset(w, 1)) out.push(w);
+  return out;
+}
+
+/** Schemapassens starttider en veckodag för klasserna, de inlästa veckorna. Förslag till tidsregeln. */
+export function ruleTimes(weeks: readonly WeekInput[], classes: readonly string[], day: string): string[] {
+  const times = new Set<string>();
+  weeks.forEach(w => entriesForOwner((w.weekEntries ?? []).filter(e => e.day === day), w.classNames, classes)
+    .forEach(e => { if (/^\d{2}:\d{2}$/.test(e.startTime)) times.add(e.startTime); }));
+  return Array.from(times).sort();
 }
