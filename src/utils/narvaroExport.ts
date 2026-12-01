@@ -23,6 +23,7 @@ import {
   SessionNotes,
   Stamp,
   combineSheets,
+  emptySession,
   noteEntries,
   passNameFor,
   roster,
@@ -60,6 +61,14 @@ export type ExportInput = {
   only?: ReadonlySet<string>;
   /** Användarens rättelser av vems passen är (docs/plans/narvaro-mina-pass.md). */
   passOwners?: PassOwners;
+  /**
+   * Pass som ska med även utan noteringar, med klasserna: projektens pass
+   * (docs/plans/narvaro-projekt.md, 16.1). Ett sådant pass kommer med när
+   * närvaron är tagen, alltså när någon är kryssad eller tillagd.
+   */
+  extra?: ReadonlyArray<{ key: string; classes: readonly string[] }>;
+  /** Projektens namn för ett pass och dess klasser. */
+  projectsOf?: (key: string, classes: readonly string[]) => string[];
 };
 
 const classLabel = (klass: string) => (klass === UNKNOWN_CLASS ? 'Okänd klass' : klass || 'Utan klass');
@@ -78,15 +87,21 @@ export function weekTitle(weekKey: string): string {
   return `Vecka ${weekNumber(weekKey)} · ${dm(monday)}–${dm(sunday)} ${sunday.getFullYear()}`;
 }
 
-/** Veckans pass med noteringar, i tidsordning: datum, sedan arkets kolumnordning. */
-function sessionsOfWeek(weekKey: string, notes: NotesStore, table: AttendanceTable): { key: string; day: string; pass: PassChoice | null }[] {
+/** Veckans pass med noteringar och de extra passen, i tidsordning: datum, sedan arkets kolumnordning. */
+function sessionsOfWeek(
+  weekKey: string,
+  notes: NotesStore,
+  table: AttendanceTable,
+  extra: readonly string[] = [],
+): { key: string; day: string; pass: PassChoice | null }[] {
   const order = (pass: PassChoice | null) => {
     if (pass === 'day') return -1;
     const col = table.cols.find(c => c.id === pass);
     return col ? col.index : Number.MAX_SAFE_INTEGER;
   };
-  return Object.keys(notes)
-    .filter(k => weekOfSession(k) === weekKey && noteEntries(notes[k]).length > 0)
+  const noted = Object.keys(notes).filter(k => noteEntries(notes[k]).length > 0);
+  return Array.from(new Set([...noted, ...extra]))
+    .filter(k => weekOfSession(k) === weekKey)
     .map(key => ({ key, ...sessionChoice(table, key) }))
     .sort((a, b) => a.key.slice(0, 10).localeCompare(b.key.slice(0, 10)) || order(a.pass) - order(b.pass) || a.key.localeCompare(b.key));
 }
@@ -159,6 +174,16 @@ const scheduleLines = (parts: ScheduleLineParts[]): string[] => parts.flatMap(p 
 
 type ChosenPass = { parts: ScheduleLineParts; span: [number, number] | null };
 
+/**
+ * Passets tid: schemapassets, men kolumnens när schemapasset är mycket
+ * längre än kolumnen (en heldag som står för flera kolumner).
+ */
+const passSpan = (chosen: readonly ChosenPass[], column: [number, number] | null): [number, number] | null => {
+  const s = chosen.find(x => x.span)?.span ?? null;
+  if (s && column && s[1] - s[0] > column[1] - column[0] + 60) return column;
+  return s ?? column;
+};
+
 const entrySpan = (e: ScheduledEntry): [number, number] | null => {
   const span: [number, number] = [timeToMinutes(e.startTime), timeToMinutes(e.endTime)];
   return Number.isFinite(span[0]) && Number.isFinite(span[1]) ? span : null;
@@ -203,6 +228,8 @@ type Block = {
   /** De valda schemapassen för hela stycket. */
   schedule: ChosenPass[];
   owner: Owner;
+  /** Projekten passet hör till för styckets klasser. */
+  projects: string[];
 };
 
 function weekBlocks(weekKey: string, input: ExportInput): Block[] {
@@ -218,10 +245,17 @@ function weekBlocks(weekKey: string, input: ExportInput): Block[] {
 
   const blocks: Block[] = [];
   const keep = (b: Block) => !input.only || input.only.has(b.id);
-  sessionsOfWeek(weekKey, input.notes, combined).forEach(({ key, day, pass }) => {
-    const sess = input.notes[key];
+  const extraClasses = new Map<string, Set<string>>();
+  (input.extra ?? []).forEach(x => {
+    const set = extraClasses.get(x.key) ?? new Set<string>();
+    x.classes.forEach(k => set.add(k));
+    extraClasses.set(x.key, set);
+  });
+  sessionsOfWeek(weekKey, input.notes, combined, Array.from(extraClasses.keys())).forEach(({ key, day, pass }) => {
+    const sess = input.notes[key] ?? emptySession('');
     const parts = byClass(sess, sheets, combined);
-    const present = allClasses.filter(k => parts.has(k) && wanted.has(k));
+    const fromExtra = extraClasses.get(key);
+    const present = allClasses.filter(k => (parts.has(k) || !!fromExtra?.has(k)) && wanted.has(k));
     const units = unitsFor(key, present, input.groups);
     // Namn utan ark följer med när något alls exporteras; annars försvinner de tyst.
     if (parts.has(UNKNOWN_CLASS)) units.push({ classes: [UNKNOWN_CLASS], groups: null });
@@ -266,6 +300,10 @@ function weekBlocks(weekKey: string, input: ExportInput): Block[] {
       const present = pass && known ? roster(people, { klass: 'all', day, pass, added: sess.added }).present.map(p => p.name) : [];
       const marked = pass && known ? roster(people, { klass: 'all', day, pass, added: [] }).present.map(p => p.name) : [];
       const col = pass && pass !== 'day' ? combined.cols.find(c => c.id === pass) : undefined;
+      // Ett pass utan noteringar (ett projektpass) kommer bara med när närvaron är tagen.
+      if (!unit.classes.some(k => parts.has(k)) && !present.length) return;
+      const projects = known && input.projectsOf ? input.projectsOf(key, unit.classes) : [];
+      if (projects.length) meta.push(`Projekt: ${projects.join(', ')}`);
       blocks.push({
         id: `${key}|${unit.classes.join('+')}`,
         heading: `${heading} · ${unit.classes.map(classLabel).join(', ')}`,
@@ -286,6 +324,7 @@ function weekBlocks(weekKey: string, input: ExportInput): Block[] {
         classes: unit.classes,
         schedule: chosen.map(e => ({ parts: scheduleLineParts(e, input.resolveRoom), span: entrySpan(e) })),
         owner,
+        projects,
       });
     });
   });
@@ -397,7 +436,7 @@ const joinUnique = (values: string[], sep: string) => Array.from(new Set(values.
 
 export const EXPORT_COLUMNS = [
   'Vecka', 'Datum', 'Dag', 'Start', 'Slut', 'Pass i arket', 'Klass', 'Ämne', 'Schemapass', 'Lärare', 'Sal',
-  'Innehåll', 'Passnamn', 'Elev', 'Skola', 'Närvarande', 'Grupp', 'Gruppnamn', 'Arkets vecka', 'Mitt pass',
+  'Innehåll', 'Passnamn', 'Elev', 'Skola', 'Närvarande', 'Grupp', 'Gruppnamn', 'Arkets vecka', 'Mitt pass', 'Projekt',
 ] as const;
 
 export type ExportRows = { columns: string[]; rows: XlsxCell[][]; widths: (number | undefined)[] };
@@ -419,7 +458,7 @@ export function exportRows(input: ExportInput): ExportRows {
       const klass = person ? person.klass ?? '' : UNKNOWN_CLASS;
       const chosen = b.scheduleByClass.get(klass) ?? [];
       const parts = chosen.map(x => x.parts);
-      const span = chosen.find(x => x.span)?.span ?? b.span;
+      const span = passSpan(chosen, b.span);
       const older = person ? b.olderSheet.get(klass) : undefined;
       const presence = b.marked.has(r.name) ? 'Kryssad' : b.added.has(r.name) ? 'Tillagd' : '';
       rows.push([
@@ -443,6 +482,7 @@ export function exportRows(input: ExportInput): ExportRows {
         r.groupName ?? '',
         older ? Number(weekNumber(older)) : null,
         b.owner === 'mine' ? 1 : null,
+        b.projects.join(' / '),
         ...stamps.map(s => (r.tags.includes(s.id) ? 1 : null)),
         r.note.trim(),
       ]);
@@ -501,6 +541,8 @@ export type ExportItem = {
   noted: number;
   people: number;
   owner: Owner;
+  /** Projekten passet hör till (namn). */
+  projects: string[];
   /** Personerna med sina stämplars id och noteringen, för sökningen. */
   persons: { name: string; tags: string[]; note: string }[];
 };
@@ -511,7 +553,7 @@ export function exportItems(input: ExportInput): ExportItem[] {
   return Array.from(new Set(input.weeks)).filter(isWeekKey).sort().flatMap(week => weekBlocks(week, all).map(b => {
     const rows = b.chunks.flat();
     const parts = b.schedule.map(x => x.parts);
-    const span = b.schedule.find(x => x.span)?.span ?? b.span;
+    const span = passSpan(b.schedule, b.span);
     return {
       id: b.id,
       week: b.weekKey,
@@ -528,6 +570,7 @@ export function exportItems(input: ExportInput): ExportItem[] {
       noted: rows.filter(r => r.text).length,
       people: rows.length,
       owner: b.owner,
+      projects: b.projects,
       persons: rows.map(r => ({ name: plainName(r.name, b.people.get(r.name)), tags: r.tags, note: r.note })),
     };
   }));

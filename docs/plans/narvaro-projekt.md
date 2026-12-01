@@ -4,9 +4,9 @@ Status: Pågår
 
 Läget 2026-12-01: vision och syfte (avsnitt 1–9) efter en intervju med
 Tobias, och den tekniska planen (avsnitt 10–21). Steg 0 (backend) är byggt
-2026-12-01 (backend #62) och ska ut före frontend. Steg 1–5 (modellen,
-sparningen, grupperna, att skapa projekt och kartan) är byggda 2026-12-01.
-Kvar är steg 6–7.
+2026-12-01 (backend #62) och ska ut före frontend. Alla steg 1–7 är byggda
+2026-12-01. Kvar är Tobias prov mot riktig backend (avsnitt 20) och de öppna
+frågorna i avsnitt 9.
 
 Bygger på [narvaro-schemakoppling.md](narvaro-schemakoppling.md),
 [narvaro-veckokarta.md](narvaro-veckokarta.md),
@@ -207,6 +207,10 @@ till ett nytt projekt.
    Datamodellen tillåter det (varje projekt räknar fram sina pass för sig).
    Gränssnittet visar alla namnen, och grupperna tas från det projekt som
    började först (avsnitt 13). Behöver det mer, tas det när det händer.
+2. **Ihop i exporten.** Ett pass i ett projekt där klasserna är ihop blir i
+   exporten ett stycke per klass, som andra pass med flera klasser, utom när
+   passet har grupper (då håller exporten ihop grupperna). Ska ett ihop-pass
+   alltid bli ett stycke? Upptäckt i provet 2026-12-01.
 
 Besvarat i den tekniska planen: klasser utan ark (avsnitt 12.3) och var
 projekten sparas (avsnitt 11).
@@ -769,9 +773,9 @@ och `pnpm build`. Bocka av steget här och uppdatera raden i
 - [x] **5. Kartan och det öppnade projektet.** (2026-12-01) `projects` i rutorna,
   heldagarna, `narvaro.openProject.v1`, `visibleCells` med projekt,
   `openPass`, mobilens passval och passchip, med test (15.6).
-- [ ] **6. Exporten.** `extra`, `projectsOf`, kolumnen Projekt, `projekt:`
+- [x] **6. Exporten.** (2026-12-01) `extra`, `projectsOf`, kolumnen Projekt, `projekt:`
   och Exportera från listan, med test (16.4).
-- [ ] **7. Följa elev och grupp.** `narvaroProjectFollow.ts` med test och
+- [x] **7. Följa elev och grupp.** (2026-12-01) `narvaroProjectFollow.ts` med test och
   `NarvaroProjectFollow.tsx`.
 
 Steg 1–3 kan bli en PR, 4–5 en och 6–7 en. Steg 4 går att prova först när
@@ -881,3 +885,38 @@ Skrivs av sessionen som bygger stegen.
   projektet ger Mina pass tillbaka, och mobilens passval har raden Projekt.
   Inga fel i konsolen. **Lånade grupper är inte provade i webbläsaren**,
   bara i testerna.
+
+### Steg 6–7 (2026-12-01)
+
+- `projectExport` i `narvaroProjectPasses.ts` ger exportdialogen veckorna,
+  projektens pass (`extra`), passens grupper med de lånade och
+  `projectsOf`. Den räknar **bara veckor där klassen har ett eget
+  inklistrat ark**, så att en vecka som inte varit än inte får närvaro ur
+  ett äldre ark (`latestSheets`). Planen lät dialogen bygga detta och
+  hooken ha `exportExtras`; ingen av dem behövdes.
+- Ett stycke utan noteringar kommer med när någon är kryssad eller tillagd i
+  passet (`weekBlocks`), och raden "Projekt: Dockteater" står under
+  rubriken.
+- Med `projekt:` i sökningen är rutan Bara mina pass avstängd, med texten
+  "Bara mina pass gäller inte projekt."
+- **Exportera** i projektlistan öppnar dialogen med `projekt: "Namn"`, alla
+  klasser valda och alla pass som visas markerade.
+- **Tiden för ett heldagspass i exporten.** Passlistan och Excels Start och
+  Slut tog schemapassets tid, och en heldag gav 08:30 på alla pass.
+  `passSpan` tar kolumnens tid när schemapasset är mer än en timme längre än
+  kolumnen. Det gäller också utan projekt.
+- Ett klickat pass titel tas helst från ett schemapass som nämner klassen
+  ("Tema Oliv"), inte det första i kolumnen ("Tema Grund" när Grund saknar
+  ark den veckan).
+- Följ: `utils/narvaroProjectFollow.ts` har `followPasses`, `projectStudents`,
+  `studentTrail`, `groupTrail(passes, templateId, group)`, `studentText`,
+  `groupText` och `templateGroupNames` (planen hade en `followText`). En elev
+  hittas på namn och klass, annars på namnet när det är entydigt i passet.
+- Vyn `NarvaroProjectFollow.tsx` öppnas med **Följ** i projektlistan och tar
+  listans plats. Eleven väljs i en lista med sökruta.
+- Provat i webbläsaren mot samma påhittade API som steg 4–5: stämpeln Aktiv på
+  en elev i ett dockteaterpass, Följ visar "Närvarande 3 av 3 pass" och
+  stämpeln, och Exportera visar projektets sex pass (två klasser, tre pass)
+  markerade med "Projekt: Dockteater" och alla närvarande, även i pass utan
+  noteringar. Inga fel i konsolen. Gruppvyn i Följ är inte provad i
+  webbläsaren, bara i testerna.

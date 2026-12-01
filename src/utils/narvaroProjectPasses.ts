@@ -22,10 +22,10 @@ import {
   groupsKey,
   sessionKey,
 } from '@/utils/narvaro';
-import { Sheets, isoWeekKey, weekMonday } from '@/utils/narvaroDocs';
+import { Sheets, isoWeekKey, latestSheets, weekMonday } from '@/utils/narvaroDocs';
 import { Owner, entriesForOwner } from '@/utils/narvaroMine';
 import { Project, ProjectRule, projectOrder, projectTemplateId, templatesKey } from '@/utils/narvaroProjects';
-import { entriesForColumn } from '@/utils/narvaroSchedule';
+import { entriesForColumn, entryClasses } from '@/utils/narvaroSchedule';
 import { minutesToTime } from '@/utils/scheduleTime';
 import { GroupTemplate, applyTemplate } from '@/utils/narvaroTemplates';
 
@@ -85,7 +85,8 @@ function candidates(project: Project, input: WeekInput): Candidate[] {
         const matched = useRules ? entries.find(e => project.rules.some(r => ruleMatches(r, e))) : undefined;
         const byClick = !matched && !!project.added[key]?.includes(klass);
         if (!matched && !byClick) return;
-        const entry = matched ?? entries[0];
+        // Titeln: helst ett schemapass som nämner klassen ("Tema Oliv").
+        const entry = matched ?? entries.find(e => entryClasses(e.title, input.classNames).includes(klass)) ?? entries[0];
         out.push({
           key,
           day,
@@ -330,4 +331,52 @@ export function ruleTimes(weeks: readonly WeekInput[], classes: readonly string[
   weeks.forEach(w => entriesForOwner((w.weekEntries ?? []).filter(e => e.day === day), w.classNames, classes)
     .forEach(e => { if (/^\d{2}:\d{2}$/.test(e.startTime)) times.add(e.startTime); }));
   return Array.from(times).sort();
+}
+
+/* ---------- exporten ---------- */
+
+export type ProjectExport = {
+  /** Veckorna där något projekt har ett eget ark för någon av sina klasser. */
+  weeks: string[];
+  /** Projektens pass, för `ExportInput.extra`. */
+  extra: { key: string; classes: string[] }[];
+  /** Passens grupper med projektens lånade grupper. */
+  groups: GroupsStore;
+  /** Projektens namn för ett pass och dess klasser. */
+  projectsOf: (key: string, classes: readonly string[]) => string[];
+};
+
+/**
+ * Det exporten behöver om projekten (docs/plans/narvaro-projekt.md, 16.1).
+ * Bara veckor där en av projektets klasser har ett eget inklistrat ark räknas,
+ * så att en vecka som ännu inte varit inte får närvaro ur ett äldre ark.
+ */
+export function projectExport(input: {
+  projects: readonly Project[];
+  templates: readonly GroupTemplate[];
+  tables: Record<string, Sheets>;
+  groups: GroupsStore;
+  /** Veckans schemapass; saknas veckan eller är den null gäller bara klickade pass. */
+  schedules: Record<string, ScheduledEntry[] | null | undefined>;
+}): ProjectExport {
+  const { projects, templates, tables, groups, schedules } = input;
+  const weeks = Object.keys(tables)
+    .filter(w => projects.some(p => p.classes.some(k => !!tables[w]?.[k])))
+    .sort();
+  const inputs: WeekInput[] = weeks.map(week => {
+    const sheets = Object.fromEntries(Object.entries(latestSheets(tables, week)).map(([k, ref]) => [k, ref.table]));
+    return { week, sheets, classNames: Object.keys(sheets).filter(Boolean), weekEntries: schedules[week] ?? null };
+  });
+  // Ett projekts pass bara de veckor där klassen har ett eget ark.
+  const own = (week: string, klass: string) => !!tables[week]?.[klass];
+  const extra = projectOrder(projects).flatMap(p => inputs.flatMap(w =>
+    projectPasses(p, w).filter(x => own(w.week, x.klass)).map(x => ({ key: x.key, classes: [x.klass] }))));
+  const index = projectIndex(projects, inputs);
+  const names = new Map(projects.map(p => [p.id, p.name]));
+  return {
+    weeks,
+    extra,
+    groups: withProjectGroups(groups, projects, templates, inputs),
+    projectsOf: (key, classes) => projectsAt(index, key, classes).map(id => names.get(id) ?? ''),
+  };
 }

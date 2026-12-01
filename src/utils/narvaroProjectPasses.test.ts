@@ -8,6 +8,7 @@ import {
   WeekInput,
   effectiveGroups,
   pickProjectPass,
+  projectExport,
   projectPreview,
   ruleTimes,
   setProjectPasses,
@@ -232,5 +233,35 @@ describe('pickProjectPass', () => {
 
   it('null utanför projekten', () => {
     expect(pickProjectPass({ index, projects: [apart], key: key('Måndag', 1), openId: '', shown: ['Oliv'], chosen: [], ownerOfClass: () => 'other' })).toBeNull();
+  });
+});
+
+describe('projectExport', () => {
+  const dock = project({
+    id: 'dock', name: 'Dockteater', together: true, rules: [{ kind: 'text', text: 'studiebesök' }],
+    templates: { 'Oliv+Rosa': 't' },
+  });
+  const tpl: GroupTemplate = { id: 't', name: 't', updatedAt: '', groups: [{ name: 'Röda', members: [{ name: 'Oliv Ett', klass: 'Oliv' }] }] };
+  const run = (tables: Record<string, typeof sheets>) => projectExport({
+    projects: [dock], templates: [tpl], tables, groups: {}, schedules: { [WEEK]: week({ studiebesok: true }) },
+  });
+
+  it('projektets pass de veckor där klassen har ett eget ark, med lånade grupper och namn', () => {
+    const r = run({ [WEEK]: sheets });
+    expect(r.weeks).toEqual([WEEK]);
+    expect(r.extra.map(x => `${x.key.split('|')[2]} ${x.classes}`)).toEqual(['K Oliv', 'K Rosa', 'L Oliv', 'L Rosa', 'M Oliv', 'M Rosa']);
+    const k = key('Torsdag', 0);
+    expect(r.groups[groupsKey(k, ['Oliv', 'Rosa'])]?.groups).toEqual([['Oliv Ett']]);
+    expect(r.projectsOf(k, ['Rosa'])).toEqual(['Dockteater']);
+    expect(r.projectsOf(key('Måndag', 0), ['Rosa'])).toEqual([]);
+  });
+
+  it('en vecka utan eget ark för klassen ger inga pass, och utan schema ger regeln inget', () => {
+    // Vecka 46 har ark men inget schema; vecka 47 har schema men ärver arket.
+    const r = run({ 'w2026-46': sheets });
+    expect(r.weeks).toEqual(['w2026-46']);
+    expect(r.extra).toEqual([]);
+    const onlyOliv = run({ [WEEK]: { Oliv: sheets.Oliv } });
+    expect(onlyOliv.extra.every(x => x.classes[0] === 'Oliv')).toBe(true);
   });
 });

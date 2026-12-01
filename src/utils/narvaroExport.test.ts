@@ -496,3 +496,45 @@ describe('passlistan', () => {
     expect(exportText(input({ only: new Set() }))).toBe('');
   });
 });
+
+describe('projektens pass (docs/plans/narvaro-projekt.md, avsnitt 16)', () => {
+  const K = '2026-11-19|Torsdag|K';
+  const projectsOf = (key: string, classes: readonly string[]) => (key === K || classes.includes('Rosa') ? ['Dockteater'] : []);
+  const unmarked = () => {
+    const t = sheets();
+    t.Oliv = { ...t.Oliv, people: t.Oliv.people.map(p => ({ ...p, marks: p.marks.map(m => (m === null ? null : false)) })) };
+    return t;
+  };
+
+  it('ett pass utan noteringar kommer med när närvaron är tagen, med alla närvarande', () => {
+    const text = exportText(input({ classes: ['Oliv'], extra: [{ key: K, classes: ['Oliv'] }], projectsOf }));
+    expect(text).toContain('Projekt: Dockteater');
+    expect(text).toMatch(/Torsdag 19\/11[^\n]*\n(?:[^\n]*\n)*?\n  Oliv Ett\n  Delad Namnsson \(Oliv\)/);
+  });
+
+  it('ett pass utan kryss och utan tillagda kommer inte med', () => {
+    const items = exportItems(input({ tables: { [W46]: sheets(), [W47]: unmarked() }, classes: ['Oliv'], extra: [{ key: K, classes: ['Oliv'] }] }));
+    expect(items.some(i => i.id.startsWith(K))).toBe(false);
+  });
+
+  it('noteringar och ett extra pass för samma pass ger ett stycke', () => {
+    const items = exportItems(input({ extra: [{ key: '2026-11-16|Måndag|B', classes: ['Rosa'] }], projectsOf }));
+    expect(items.filter(i => i.id === '2026-11-16|Måndag|B|Rosa')).toHaveLength(1);
+  });
+
+  it('ett heldagspass i schemat ger kolumnens tid, inte heldagens start', () => {
+    const items = exportItems(input({
+      classes: ['Oliv'], schedules: { [W47]: week({ studiebesok: true }) },
+      extra: ['K', 'L', 'M'].map(c => ({ key: `2026-11-19|Torsdag|${c}`, classes: ['Oliv'] })),
+    }));
+    expect(items.filter(i => i.day === 'Torsdag').map(i => i.start)).toEqual(['08:30', '10:15', '12:30']);
+  });
+
+  it('projektets namn i passlistan och i kalkylarket', () => {
+    const items = exportItems(input({ projectsOf }));
+    expect(items.find(i => i.id === '2026-11-16|Måndag|C|Rosa')!.projects).toEqual(['Dockteater']);
+    expect(items.find(i => i.id === '2026-11-16|Måndag|C|Oliv')!.projects).toEqual([]);
+    const { columns, rows } = exportRows(input({ only: new Set(['2026-11-16|Måndag|C|Rosa']), projectsOf }));
+    expect(rows.map(r => r[columns.indexOf('Projekt')])).toEqual(['Dockteater', 'Dockteater']);
+  });
+});

@@ -76,6 +76,14 @@ describe('parseQuery och matchItem', () => {
     expect(hits('elev: bo')).toBe(false);
   });
 
+  it('projekt: efter projektets namn, med citattecken för flera ord', () => {
+    expect(hits('projekt: dock', { projects: ['Dockteater'] })).toBe(true);
+    expect(hits('projekt: "en öde ö"', { projects: ['En öde ö'] })).toBe(true);
+    expect(hits('projekt: dock', { projects: ['Historia'] })).toBe(false);
+    expect(hits('projekt: dock')).toBe(false);
+    expect(parseQuery('projekt: dock').parts[0].label).toBe('Projekt: dock');
+  });
+
   it('stämpel: efter stämpelns namn, med citattecken för flera ord', () => {
     expect(hits('stämpel: aktiv')).toBe(true);
     expect(hits('stämpel: "behöver stöd"')).toBe(false);

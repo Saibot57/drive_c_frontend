@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Copy, FolderOpen, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { ArrowLeft, Copy, Download, FolderOpen, Pencil, Plus, Route, Trash2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { chip } from '@/components/narvaro/chip';
 import { cn } from '@/lib/utils';
@@ -49,6 +49,10 @@ type Props = {
   onSave: (project: Project) => void;
   onDelete: (id: string) => void;
   onOpen: (id: string) => void;
+  /** Exportdialogen med projektets pass. */
+  onExport: (id: string) => void;
+  /** Följ en elev eller en grupp genom projektet. */
+  onFollow: (id: string) => void;
   onClose: () => void;
 };
 
@@ -367,6 +371,8 @@ export function NarvaroProjects(props: Props) {
                 </button>
                 <span className="flex flex-wrap gap-2">
                   <Button variant="neutral" size="sm" className="sp-btn" onClick={() => props.onOpen(p.id)}><FolderOpen /> Öppna</Button>
+                  <Button variant="neutral" size="sm" className="sp-btn" onClick={() => props.onFollow(p.id)}><Route /> Följ</Button>
+                  <Button variant="neutral" size="sm" className="sp-btn" onClick={() => props.onExport(p.id)}><Download /> Exportera</Button>
                   <Button variant="neutral" size="sm" className="sp-btn" onClick={() => open(p)}><Pencil /> Ändra</Button>
                   <Button variant="neutral" size="sm" className="sp-btn" onClick={() => open(copyProject(p, newProjectId(), new Date()))}>
                     <Copy /> Kopiera

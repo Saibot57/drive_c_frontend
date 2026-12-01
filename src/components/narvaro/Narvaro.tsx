@@ -18,6 +18,7 @@ import { NarvaroWeekMap } from '@/components/narvaro/NarvaroWeekMap';
 import { NarvaroOwnerButton } from '@/components/narvaro/NarvaroOwnerButton';
 import { NarvaroProjectButton } from '@/components/narvaro/NarvaroProjectButton';
 import { NarvaroProjects } from '@/components/narvaro/NarvaroProjects';
+import { NarvaroProjectFollow } from '@/components/narvaro/NarvaroProjectFollow';
 import { useNarvaroProjects } from '@/hooks/useNarvaroProjects';
 import { ChipRow, NarvaroPassChips } from '@/components/narvaro/NarvaroPassChips';
 import { chip } from '@/components/narvaro/chip';
@@ -398,6 +399,8 @@ export default function Narvaro() {
   const [toast, setToast] = useState<string | null>(null);
   const [copyFallback, setCopyFallback] = useState<string | null>(null);
   const [exportOpen, setExportOpen] = useState(false);
+  // Sökningen exportdialogen öppnas med: tom, eller projektet från projektlistan.
+  const [exportQuery, setExportQuery] = useState('');
   const [armedDelete, setArmedDelete] = useState<string | null>(null);
   // Rutan för passets namn: utkastet, eller null när den är stängd.
   const [naming, setNaming] = useState<string | null>(null);
@@ -539,6 +542,8 @@ export default function Narvaro() {
   const setTemplates = (fn: (list: GroupTemplate[]) => GroupTemplate[]) => update(d => ({ ...d, templates: fn(d.templates) }));
   const [manageOpen, setManageOpen] = useState(false);
   const [projectsOpen, setProjectsOpen] = useState(false);
+  // Projektet vars elever och grupper följs, i projektvyn.
+  const [followId, setFollowId] = useState<string | null>(null);
   const [ask, setAsk] = useState<TemplateAsk | null>(null);
   const fromTemplate = (storedPass?.from && templates.find(t => t.id === storedPass.from)) || null;
   /** Klasserna som visas när indelningen läggs på, och var grupperna sparas. */
@@ -827,14 +832,14 @@ export default function Narvaro() {
                   variant="neutral"
                   className="sp-btn"
                   aria-pressed={projectsOpen}
-                  onClick={() => { setProjectsOpen(o => !o); setManageOpen(false); }}
+                  onClick={() => { setProjectsOpen(o => !o); setManageOpen(false); setFollowId(null); }}
                   title="Projekt: teman över flera pass och klasser"
                 >
                   <Layers /> Projekt
                 </Button>
               )}
               {!isExample && (
-                <Button variant="neutral" className="sp-btn" onClick={() => setExportOpen(true)} title="Kopiera eller ladda ner noteringarna som text, med schemats titel och innehåll">
+                <Button variant="neutral" className="sp-btn" onClick={() => { setExportQuery(''); setExportOpen(true); }} title="Kopiera eller ladda ner noteringarna som text, med schemats titel och innehåll">
                   <Download /> Exportera
                 </Button>
               )}
@@ -1278,7 +1283,21 @@ export default function Narvaro() {
             onClose={() => setManageOpen(false)}
           />
         )}
-        {!mobile && projectsOpen && !isExample && (
+        {!mobile && projectsOpen && !isExample && followId && projects.some(p => p.id === followId) && (
+          <NarvaroProjectFollow
+            project={projects.find(p => p.id === followId)!}
+            templates={templates}
+            stamps={stamps}
+            tables={sync.data.tables}
+            notes={savedNotes}
+            groups={savedGroups}
+            schedules={schedule.weeks}
+            ensureWeek={ensureWeek}
+            onCopy={text => copyText(text)}
+            onClose={() => setFollowId(null)}
+          />
+        )}
+        {!mobile && projectsOpen && !isExample && !(followId && projects.some(p => p.id === followId)) && (
           <NarvaroProjects
             projects={projects}
             templates={templates}
@@ -1293,6 +1312,13 @@ export default function Narvaro() {
             onSave={p => update(d => ({ ...d, projects: upsertProject(d.projects, p) }))}
             onDelete={id => { update(d => ({ ...d, projects: removeProject(d.projects, id) })); if (proj.open?.id === id) proj.closeProject(); }}
             onOpen={openProjectNow}
+            onExport={id => {
+              const p = projects.find(x => x.id === id);
+              if (!p) return;
+              setExportQuery(`projekt: "${p.name.replace(/"/g, '')}"`);
+              setExportOpen(true);
+            }}
+            onFollow={setFollowId}
             onClose={() => setProjectsOpen(false)}
           />
         )}
@@ -1444,6 +1470,7 @@ export default function Narvaro() {
           shownKey={key}
           shownClasses={selected}
           onCopy={copyText}
+          initialQuery={exportQuery}
         />
       )}
 
