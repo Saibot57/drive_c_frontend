@@ -40,6 +40,7 @@ räcker: den som undrar ser läget på GitHub.
 | [Närvarorutor: exportera noteringar som text](narvaro-export.md) | Pågår. Byggd 2026-11-16. Kvar: proven i avsnitt 6 |
 | [Närvarorutor: exportera noteringar som Excel-fil](narvaro-excel.md) | Pågår. Byggd 2026-11-18. Kvar: Tobias prov i avsnitt 7 |
 | [Närvarorutor: sparade gruppindelningar](narvaro-sparade-grupper.md) | Pågår. Steg 1 byggt 2026-11-26 (backend #61). Steg 2–3 (logik och sparning) byggda 2026-11-26 (#295). Steg 4 (gruppnamnen i texter, export och mobil) byggt 2026-11-26 (#296). Steg 5–7 (gränssnittet) byggda 2026-11-26 (#297). Kvar: proven mot riktig backend |
+| [Närvarorutor: en mer användbar Excel-export](narvaro-excel-v2.md) | Planerad. Mockuper och frågor klara 2026-12-01; upplägget är inte valt |
 
 Lägg till en rad här när en ny plan skrivs.
 
