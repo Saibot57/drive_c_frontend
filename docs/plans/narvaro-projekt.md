@@ -5,7 +5,7 @@ Status: Pågår
 Läget 2026-12-01: vision och syfte (avsnitt 1–9) efter en intervju med
 Tobias, och den tekniska planen (avsnitt 10–21). Steg 0 (backend) är byggt
 2026-12-01 (backend #62) och ska ut före frontend. Alla steg 1–7 är byggda
-2026-12-01. Kvar är Tobias prov mot riktig backend (avsnitt 20) och de öppna
+2026-12-01 (#301). Kvar är Tobias prov mot riktig backend (avsnitt 20) och de öppna
 frågorna i avsnitt 9.
 
 Bygger på [narvaro-schemakoppling.md](narvaro-schemakoppling.md),
@@ -759,23 +759,23 @@ och `pnpm build`. Bocka av steget här och uppdatera raden i
 
 - [x] **0. Backend.** (2026-12-01, backend #62)
   `projekt` i `FIXED_KEYS`, test och rad i `DEPLOY.md` (11.3). Ut före steg 2.
-- [x] **1. Modellen och reglerna.** (2026-12-01) `narvaroProjects.ts` med typer,
+- [x] **1. Modellen och reglerna.** (2026-12-01, #301) `narvaroProjects.ts` med typer,
   `sanitizeProjects`, `projectPasses`, `projectIndex`, `projectsAt`,
   `projectUnit`, `projectClasses`, `pruneProjects`, `renameProjectsClass`,
   med test (12.6).
-- [x] **2. Sparningen.** (2026-12-01) `PROJEKT_KEY`, `NarvaroData.projects`,
+- [x] **2. Sparningen.** (2026-12-01, #301) `PROJEKT_KEY`, `NarvaroData.projects`,
   `documentsToSave`, `enterReady`, `renameClass`, med test.
-- [x] **3. Grupperna.** (2026-12-01) `effectiveGroups`, `withProjectGroups`,
+- [x] **3. Grupperna.** (2026-12-01, #301) `effectiveGroups`, `withProjectGroups`,
   `PassGroups.project`, `trimSessions` med `keep`, kopplingen i
   `Narvaro.tsx` och mobilen, med test (13.4).
-- [x] **4. Skapa och ändra.** (2026-12-01) `NarvaroProjects.tsx`, knappen Projekt,
+- [x] **4. Skapa och ändra.** (2026-12-01, #301) `NarvaroProjects.tsx`, knappen Projekt,
   `NarvaroProjectButton.tsx`.
-- [x] **5. Kartan och det öppnade projektet.** (2026-12-01) `projects` i rutorna,
+- [x] **5. Kartan och det öppnade projektet.** (2026-12-01, #301) `projects` i rutorna,
   heldagarna, `narvaro.openProject.v1`, `visibleCells` med projekt,
   `openPass`, mobilens passval och passchip, med test (15.6).
-- [x] **6. Exporten.** (2026-12-01) `extra`, `projectsOf`, kolumnen Projekt, `projekt:`
+- [x] **6. Exporten.** (2026-12-01, #301) `extra`, `projectsOf`, kolumnen Projekt, `projekt:`
   och Exportera från listan, med test (16.4).
-- [x] **7. Följa elev och grupp.** (2026-12-01) `narvaroProjectFollow.ts` med test och
+- [x] **7. Följa elev och grupp.** (2026-12-01, #301) `narvaroProjectFollow.ts` med test och
   `NarvaroProjectFollow.tsx`.
 
 Steg 1–3 kan bli en PR, 4–5 en och 6–7 en. Steg 4 går att prova först när
