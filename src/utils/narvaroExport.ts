@@ -64,9 +64,10 @@ export type ExportInput = {
   /**
    * Pass som ska med även utan noteringar, med klasserna: projektens pass
    * (docs/plans/narvaro-projekt.md, 16.1). Ett sådant pass kommer med när
-   * närvaron är tagen, alltså när någon är kryssad eller tillagd.
+   * närvaron är tagen, alltså när någon är kryssad eller tillagd. Med
+   * `together` blir klasserna ett stycke, som i ett projekt där de är ihop.
    */
-  extra?: ReadonlyArray<{ key: string; classes: readonly string[] }>;
+  extra?: ReadonlyArray<{ key: string; classes: readonly string[]; together?: boolean }>;
   /** Projektens namn för ett pass och dess klasser. */
   projectsOf?: (key: string, classes: readonly string[]) => string[];
 };
@@ -126,21 +127,25 @@ type Unit = { classes: string[]; groups: string[][] | null; names?: string[] };
 
 /**
  * Styckena för ett pass. Klasser som delats in i grupper tillsammans blir ett
- * stycke, så att grupperna hålls hela; övriga klasser får var sitt. Finns
- * flera indelningar väljs den som täcker flest av klasserna, sedan nästa
- * bland de klasser som är kvar.
+ * stycke, så att grupperna hålls hela, och likaså klasser som är ihop i ett
+ * projekt (`joined`); övriga klasser får var sitt. Finns flera väljs den som
+ * täcker flest av klasserna (grupperna först vid lika), sedan nästa bland de
+ * klasser som är kvar.
  */
-function unitsFor(key: string, classes: string[], groups: GroupsStore): Unit[] {
-  const sets = Object.keys(groups)
-    .filter(k => k.startsWith(`${key}#`) && groups[k]?.groups?.some(g => g.length > 0))
-    .map(k => ({ classes: k.slice(key.length + 1).split('+'), groups: groups[k].groups, names: groups[k].names }));
+function unitsFor(key: string, classes: string[], groups: GroupsStore, joined: readonly (readonly string[])[] = []): Unit[] {
+  const sets: { classes: string[]; groups: string[][] | null; names?: string[] }[] = [
+    ...Object.keys(groups)
+      .filter(k => k.startsWith(`${key}#`) && groups[k]?.groups?.some(g => g.length > 0))
+      .map(k => ({ classes: k.slice(key.length + 1).split('+'), groups: groups[k].groups, names: groups[k].names })),
+    ...joined.map(j => ({ classes: [...j], groups: null })),
+  ];
   let left = [...classes];
   const units: Unit[] = [];
   for (;;) {
     const best = sets
       .map(s => ({ ...s, hit: s.classes.filter(c => left.includes(c)) }))
       .filter(s => s.hit.length > 0)
-      .sort((a, b) => b.hit.length - a.hit.length || a.classes.length - b.classes.length)[0];
+      .sort((a, b) => b.hit.length - a.hit.length || Number(!a.groups) - Number(!b.groups) || a.classes.length - b.classes.length)[0];
     if (!best) break;
     units.push({ classes: best.hit, groups: best.groups, names: best.names });
     left = left.filter(c => !best.hit.includes(c));
@@ -256,7 +261,8 @@ function weekBlocks(weekKey: string, input: ExportInput): Block[] {
     const parts = byClass(sess, sheets, combined);
     const fromExtra = extraClasses.get(key);
     const present = allClasses.filter(k => (parts.has(k) || !!fromExtra?.has(k)) && wanted.has(k));
-    const units = unitsFor(key, present, input.groups);
+    const joined = (input.extra ?? []).filter(x => x.key === key && x.together && x.classes.length > 1).map(x => x.classes);
+    const units = unitsFor(key, present, input.groups, joined);
     // Namn utan ark följer med när något alls exporteras; annars försvinner de tyst.
     if (parts.has(UNKNOWN_CLASS)) units.push({ classes: [UNKNOWN_CLASS], groups: null });
     units.forEach(unit => {

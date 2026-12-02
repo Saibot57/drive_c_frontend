@@ -61,6 +61,13 @@ describe('regler', () => {
       .toEqual([`Tisdag ${col('Tisdag', 1)} Oliv rule`, `Tisdag ${col('Tisdag', 1)} Rosa rule`]);
     expect(passes(project({ rules: [{ kind: 'text', text: 'docka' }] }), input(dock))).toEqual([]);
     expect(ruleMatches({ kind: 'text', text: '.*' }, dock[0])).toBe(false);
+    // * är vad som helst.
+    expect(passes(project({ rules: [{ kind: 'text', text: 'Dockteater*' }] }), input(dock))).toHaveLength(2);
+    expect(ruleMatches({ kind: 'text', text: 'dock*ater' }, entry('Dockteater grupp 2', 'Tisdag', '12:30', '14:30'))).toBe(true);
+    expect(ruleMatches({ kind: 'text', text: 'dock*ater' }, entry('Docka', 'Tisdag', '12:30', '14:30'))).toBe(false);
+    expect(ruleMatches({ kind: 'text', text: '*pjäs*' }, entry('Tema', 'Tisdag', '12:30', '14:30', 'Dockteater: pjäsen'))).toBe(true);
+    // Bara * träffar inget.
+    expect(ruleMatches({ kind: 'text', text: '**' }, dock[0])).toBe(false);
     expect(ruleMatches({ kind: 'text', text: 'historia: hist' }, entry('Tema', 'Måndag', '08:30', '10:00', 'Historia: Historiebruk'))).toBe(true);
   });
 
@@ -249,7 +256,12 @@ describe('projectExport', () => {
   it('projektets pass de veckor där klassen har ett eget ark, med lånade grupper och namn', () => {
     const r = run({ [WEEK]: sheets });
     expect(r.weeks).toEqual([WEEK]);
-    expect(r.extra.map(x => `${x.key.split('|')[2]} ${x.classes}`)).toEqual(['K Oliv', 'K Rosa', 'L Oliv', 'L Rosa', 'M Oliv', 'M Rosa']);
+    // Ihop: klasserna med samma pass är en post.
+    expect(r.extra.map(x => `${x.key.split('|')[2]} ${x.classes} ${x.together}`)).toEqual(['K Oliv,Rosa true', 'L Oliv,Rosa true', 'M Oliv,Rosa true']);
+    const apart = projectExport({
+      projects: [{ ...dock, together: false }], templates: [], tables: { [WEEK]: sheets }, groups: {}, schedules: { [WEEK]: week({ studiebesok: true }) },
+    });
+    expect(apart.extra.map(x => `${x.key.split('|')[2]} ${x.classes}`)).toEqual(['K Oliv', 'K Rosa', 'L Oliv', 'L Rosa', 'M Oliv', 'M Rosa']);
     const k = key('Torsdag', 0);
     expect(r.groups[groupsKey(k, ['Oliv', 'Rosa'])]?.groups).toEqual([['Oliv Ett']]);
     expect(r.projectsOf(k, ['Rosa'])).toEqual(['Dockteater']);

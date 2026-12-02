@@ -20,7 +20,10 @@ import { newTemplateId } from '@/utils/narvaroTemplates';
 export type ProjectRule =
   /** Schemapass som börjar den veckodagen och tiden ("Måndag", "08:30"). */
   | { kind: 'time'; day: string; start: string }
-  /** Schemapass vars titel eller Innehåll har texten, utan hänsyn till versaler. */
+  /**
+   * Schemapass vars titel eller Innehåll har texten, utan hänsyn till
+   * versaler. `*` betyder vad som helst ("Dock*teater").
+   */
   | { kind: 'text'; text: string };
 
 export type Project = {
@@ -61,8 +64,11 @@ export const MAX_RULE_TEXT_LENGTH = 40;
 export const cleanProjectName = (name: string) =>
   name.replace(/\s+/g, ' ').trim().slice(0, MAX_PROJECT_NAME_LENGTH);
 
-export const cleanRuleText = (text: string) =>
-  text.replace(/\s+/g, ' ').trim().slice(0, MAX_RULE_TEXT_LENGTH);
+/** Regelns text. Bara `*` och blanksteg är ingen text: den skulle träffa allt. */
+export const cleanRuleText = (text: string) => {
+  const clean = text.replace(/\s+/g, ' ').trim().slice(0, MAX_RULE_TEXT_LENGTH);
+  return clean.replace(/[*\s]/g, '') ? clean : '';
+};
 
 export const newProjectId = newTemplateId;
 

@@ -78,6 +78,7 @@ describe('sanitizeProjects', () => {
         { kind: 'time', day: 'Lördag', start: '08:30' },
         { kind: 'time', day: 'Måndag', start: '8:30' },
         { kind: 'text', text: '   ' },
+        { kind: 'text', text: ' * * ' },
         { kind: 'okänd' },
         { kind: 'text', text: `  ${'a'.repeat(50)}` },
       ],

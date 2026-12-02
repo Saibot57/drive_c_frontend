@@ -279,13 +279,15 @@ export function NarvaroProjects(props: Props) {
                 value={ruleWord}
                 onChange={e => setRuleWord(e.target.value)}
                 maxLength={MAX_RULE_TEXT_LENGTH}
-                placeholder="Dockteater"
+                placeholder="Dockteater*"
+                title="* betyder vad som helst, till exempel Dock*teater"
                 className="sp-input w-40 rounded-ui-sm bg-ui-paper px-2 py-1 text-sm"
               />
               <Button type="submit" variant="neutral" size="sm" className="sp-btn" disabled={!cleanRuleText(ruleWord)}>Lägg till</Button>
             </form>
           </div>
           <p className="text-xs text-ui-muted">
+            Texten söks i schemapassets titel och Innehåll, och * betyder vad som helst (Dock*teater).
             Enstaka pass och hela dagar läggs till i passkortet, med knappen Projekt.
           </p>
         </div>

@@ -27,6 +27,7 @@ import { Owner, entriesForOwner } from '@/utils/narvaroMine';
 import { Project, ProjectRule, projectOrder, projectTemplateId, templatesKey } from '@/utils/narvaroProjects';
 import { entriesForColumn, entryClasses } from '@/utils/narvaroSchedule';
 import { minutesToTime } from '@/utils/scheduleTime';
+import { wildcardIncludes } from '@/utils/narvaroSearch';
 import { GroupTemplate, applyTemplate } from '@/utils/narvaroTemplates';
 
 /** En vecka som projektens pass räknas för. */
@@ -54,13 +55,16 @@ export type ProjectPass = {
   title: string;
 };
 
-const lower = (s: string | undefined) => (s ?? '').toLocaleLowerCase('sv');
-
-/** Matchar schemapasset regeln? Texten jämförs bokstav för bokstav, aldrig som ett reguljärt uttryck. */
+/**
+ * Matchar schemapasset regeln? Texten får stå var som helst i titeln eller
+ * Innehåll, och `*` är "vad som helst" (som i exportens sökning). Texten
+ * blir aldrig ett reguljärt uttryck.
+ */
 export function ruleMatches(rule: ProjectRule, entry: ScheduledEntry): boolean {
   if (rule.kind === 'time') return entry.day === rule.day && entry.startTime === rule.start;
-  const text = lower(rule.text);
-  return !!text && (lower(entry.title).includes(text) || lower(entry.notes).includes(text));
+  // Bara `*` skulle träffa allt; `cleanRuleText` släpper sådana regler, men en trasig regel ska inte heller göra det.
+  if (!rule.text.replace(/[*\s]/g, '')) return false;
+  return wildcardIncludes(entry.title, rule.text) || wildcardIncludes(entry.notes ?? '', rule.text);
 }
 
 export const inPeriod = (project: Project, week: string) => week >= project.first && week <= project.last;
@@ -338,8 +342,8 @@ export function ruleTimes(weeks: readonly WeekInput[], classes: readonly string[
 export type ProjectExport = {
   /** Veckorna där något projekt har ett eget ark för någon av sina klasser. */
   weeks: string[];
-  /** Projektens pass, för `ExportInput.extra`. */
-  extra: { key: string; classes: string[] }[];
+  /** Projektens pass, för `ExportInput.extra`. Ihop blir klasserna med samma pass en post. */
+  extra: { key: string; classes: string[]; together?: boolean }[];
   /** Passens grupper med projektens lånade grupper. */
   groups: GroupsStore;
   /** Projektens namn för ett pass och dess klasser. */
@@ -369,8 +373,13 @@ export function projectExport(input: {
   });
   // Ett projekts pass bara de veckor där klassen har ett eget ark.
   const own = (week: string, klass: string) => !!tables[week]?.[klass];
-  const extra = projectOrder(projects).flatMap(p => inputs.flatMap(w =>
-    projectPasses(p, w).filter(x => own(w.week, x.klass)).map(x => ({ key: x.key, classes: [x.klass] }))));
+  const extra = projectOrder(projects).flatMap(p => inputs.flatMap(w => {
+    const passes = projectPasses(p, w).filter(x => own(w.week, x.klass));
+    if (!p.together) return passes.map(x => ({ key: x.key, classes: [x.klass] }));
+    const byKey = new Map<string, string[]>();
+    passes.forEach(x => byKey.set(x.key, [...(byKey.get(x.key) ?? []), x.klass]));
+    return Array.from(byKey, ([key, classes]) => ({ key, classes, together: true }));
+  }));
   const index = projectIndex(projects, inputs);
   const names = new Map(projects.map(p => [p.id, p.name]));
   return {
