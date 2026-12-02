@@ -1,7 +1,7 @@
 /**
  * Närvarorutornas data delad i dokument för servern: ett per ISO-vecka med
  * veckans tabeller (en per klass), anteckningar och grupper, ett med
- * stämplarna och ett med de sparade gruppindelningarna. Varje
+ * stämplarna, ett med de sparade gruppindelningarna och ett med projekten. Varje
  * dokument krypteras för sig (se narvaroCrypto) och sparas med egen version.
  *
  * Veckor vars måndag är mer än ett läsår (365 dagar) gammal gallras: de
@@ -27,11 +27,14 @@ import {
   sanitizeTable,
 } from '@/utils/narvaro';
 import { GroupTemplate, renameTemplatesClass, sanitizeTemplates } from '@/utils/narvaroTemplates';
+import { Project, ProjektDoc, pruneProjects, renameProjectsClass } from '@/utils/narvaroProjects';
 
 export const KEYINFO_KEY = 'keyinfo';
 export const SETTINGS_KEY = 'settings';
 /** De sparade gruppindelningarna. Backend godkänner nyckeln från backend #61. */
 export const GRUPPER_KEY = 'grupper';
+/** Projekten. Backend godkänner nyckeln från backend #62. */
+export const PROJEKT_KEY = 'projekt';
 export const RETENTION_DAYS = 365;
 
 /** Klassens namn till dess tabell. `''` är en tabell som ännu inte fått någon klass. */
@@ -49,6 +52,8 @@ export type NarvaroData = {
   stamps: Stamp[];
   /** De sparade gruppindelningarna. */
   templates: GroupTemplate[];
+  /** Projekten (docs/plans/narvaro-projekt.md). */
+  projects: Project[];
 };
 
 export type WeekDoc = { sheets: Sheets; notes: NotesStore; groups: GroupsStore; passNames: PassNames; passOwners: PassOwners };
@@ -56,7 +61,7 @@ export type SettingsDoc = { stamps: Stamp[] };
 export type GrupperDoc = { templates: GroupTemplate[] };
 
 export const emptyData = (): NarvaroData => ({
-  tables: {}, notes: {}, groups: {}, passNames: {}, passOwners: {}, stamps: [...DEFAULT_STAMPS], templates: [],
+  tables: {}, notes: {}, groups: {}, passNames: {}, passOwners: {}, stamps: [...DEFAULT_STAMPS], templates: [], projects: [],
 });
 
 const WEEK_KEY = /^w(\d{4})-(\d{2})$/;
@@ -178,6 +183,7 @@ export function renameClass(data: NarvaroData, from: string, to: string): Narvar
     passNames: renamePassNamesClass(data.passNames, from, to),
     passOwners: renamePassOwnersClass(data.passOwners, from, to),
     templates: renameTemplatesClass(data.templates, from, to),
+    projects: renameProjectsClass(data.projects, from, to),
   };
 }
 
@@ -216,6 +222,11 @@ export function documentsToSave(data: NarvaroData, now: Date, knownKeys: Iterabl
   });
   if (data.templates.length || known.includes(GRUPPER_KEY)) {
     docs[GRUPPER_KEY] = { templates: data.templates } satisfies GrupperDoc;
+  }
+  if (data.projects.length || known.includes(PROJEKT_KEY)) {
+    // Klickade och borttagna pass i gallrade veckor följer inte med; projektet ligger kvar.
+    const gone = (key: string) => { const w = weekOfSession(key); return !w || isExpiredWeek(w, now); };
+    docs[PROJEKT_KEY] = { projects: pruneProjects(data.projects, gone) } satisfies ProjektDoc;
   }
   return docs;
 }
@@ -262,8 +273,9 @@ export function mergeWeeks(
   stamps: Stamp[],
   now: Date,
   templates: GroupTemplate[] = [],
+  projects: Project[] = [],
 ): NarvaroData {
-  const data: NarvaroData = { tables: {}, notes: {}, groups: {}, passNames: {}, passOwners: {}, stamps, templates };
+  const data: NarvaroData = { tables: {}, notes: {}, groups: {}, passNames: {}, passOwners: {}, stamps, templates, projects };
   Object.entries(weeks).forEach(([key, w]) => {
     if (isExpiredWeek(key, now)) return;
     if (Object.keys(w.sheets).length) data.tables[key] = w.sheets;
@@ -304,6 +316,7 @@ export function mergeLegacy(server: NarvaroData, legacy: LegacyData, now: Date):
     passNames: server.passNames,
     passOwners: server.passOwners,
     templates: server.templates,
+    projects: server.projects,
     stamps: [...server.stamps, ...(legacy.stamps ?? []).filter(s => !ids.has(s.id))],
   };
 }

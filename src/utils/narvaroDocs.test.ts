@@ -4,6 +4,7 @@ import { exampleTable } from '@/utils/narvaroExample';
 import {
   GRUPPER_KEY,
   NarvaroData,
+  PROJEKT_KEY,
   SETTINGS_KEY,
   documentsToSave,
   emptyData,
@@ -25,6 +26,7 @@ import {
   weekHeading,
   weekOfSession,
 } from '@/utils/narvaroDocs';
+import { Project, sanitizeProjektDoc } from '@/utils/narvaroProjects';
 
 const NOW = new Date(2026, 10, 4, 10, 0); // onsdag v. 45
 const note = (label: string) => setPersonNote(emptySession(label), 'Amira Haddad', { tags: ['aktiv'], note: '' });
@@ -81,6 +83,14 @@ describe('dokument', () => {
       id: 't1', name: 'Labb', updatedAt: '2026-11-01T00:00:00.000Z',
       groups: [{ name: 'Röda', members: [{ name: 'Amira Haddad', klass: 'Rosa' }] }],
     }],
+    projects: [{
+      id: 'p1', name: 'Dockteater', classes: ['Oliv', 'Rosa'], together: true, first: 'w2026-44', last: 'w2026-46',
+      rules: [{ kind: 'text', text: 'Dockteater' }],
+      added: { '2026-11-02|Måndag|B': ['Rosa'] },
+      removed: { '2026-10-27|Tisdag|E': ['Oliv'] },
+      templates: { 'Oliv+Rosa': 't1' },
+      updatedAt: '2026-11-01T00:00:00.000Z',
+    }],
   };
 
   it('delar per vecka och tar inte med gallrade', () => {
@@ -98,7 +108,8 @@ describe('dokument', () => {
   it('slår ihop igen utan förlust', () => {
     const docs = documentsToSave(data, NOW, []);
     const templates = sanitizeGrupperDoc(JSON.parse(JSON.stringify(docs[GRUPPER_KEY]))).templates;
-    const roundTrip = mergeWeeks(splitWeeks(data, NOW), data.stamps, NOW, templates);
+    const projects = sanitizeProjektDoc(JSON.parse(JSON.stringify(docs[PROJEKT_KEY]))).projects;
+    const roundTrip = mergeWeeks(splitWeeks(data, NOW), data.stamps, NOW, templates, projects);
     // Gruppernas namn och indelningen följer med genom veckodokumentet.
     expect(sanitizeWeekDoc(JSON.parse(JSON.stringify(docs['w2026-45']))).groups).toEqual(data.groups);
     const { ['2025-10-27|Måndag|B|x']: _expired, ...kept } = data.notes;
@@ -115,6 +126,20 @@ describe('dokument', () => {
     expect(docs.keyinfo).toBeUndefined();
     // Inga indelningar och inget dokument på servern: nyckeln skickas inte.
     expect(docs[GRUPPER_KEY]).toBeUndefined();
+    expect(docs[PROJEKT_KEY]).toBeUndefined();
+  });
+
+  it('sparar projekten, och ett tomt dokument när det sista tagits bort', () => {
+    expect(documentsToSave(data, NOW, [])[PROJEKT_KEY]).toEqual({ projects: data.projects });
+    expect(documentsToSave(emptyData(), NOW, [PROJEKT_KEY])[PROJEKT_KEY]).toEqual({ projects: [] });
+    expect(sanitizeProjektDoc(null)).toEqual({ projects: [] });
+  });
+
+  it('tar inte med klickade pass i gallrade veckor, men behåller projektet', () => {
+    const old: Project = { ...data.projects[0], added: { '2025-10-27|Måndag|B': ['Rosa'], '2026-11-02|Måndag|B': ['Rosa'] } };
+    const doc = documentsToSave({ ...data, projects: [old] }, NOW, [])[PROJEKT_KEY] as { projects: Project[] };
+    expect(doc.projects[0].added).toEqual({ '2026-11-02|Måndag|B': ['Rosa'] });
+    expect(doc.projects[0].rules).toEqual(old.rules);
   });
 
   it('sparar indelningarna, och ett tomt dokument när den sista tagits bort', () => {
@@ -143,6 +168,18 @@ describe('dokument', () => {
       ...d,
       templates: [{ id: 't', name: 'T', updatedAt: '', groups: [{ name: '', members: [{ name: 'A', klass: '' }, { name: 'B', klass: 'Rosa' }] }] }],
     };
+    d = {
+      ...d,
+      projects: [{
+        id: 'p', name: 'P', classes: ['Rosa', 'Grund'], together: true, first: 'w2026-45', last: 'w2026-45', rules: [],
+        added: { '2026-11-02|Måndag|B': ['Rosa'] }, removed: {}, templates: { 'Grund+Rosa': 't' }, updatedAt: '',
+      }],
+    };
+    d = renameClass(d, 'Rosa', 'Ros');
+    expect(d.projects[0].classes).toEqual(['Ros', 'Grund']);
+    expect(d.projects[0].added).toEqual({ '2026-11-02|Måndag|B': ['Ros'] });
+    expect(d.projects[0].templates).toEqual({ 'Grund+Ros': 't' });
+    d = renameClass(d, 'Ros', 'Rosa');
     d = renameClass(d, '', 'Oliv');
     expect(d.templates[0].groups[0].members).toEqual([{ name: 'A', klass: 'Oliv' }, { name: 'B', klass: 'Rosa' }]);
     expect(Object.keys(d.tables['w2026-45']).sort()).toEqual(['Oliv', 'Rosa']);

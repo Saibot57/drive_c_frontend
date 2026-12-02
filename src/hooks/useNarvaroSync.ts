@@ -15,6 +15,7 @@ import {
 } from '@/utils/narvaroCrypto';
 import {
   GRUPPER_KEY,
+  PROJEKT_KEY,
   KEYINFO_KEY,
   LegacyData,
   NarvaroData,
@@ -32,6 +33,7 @@ import {
 } from '@/utils/narvaroDocs';
 import { forgetKey, recallKey, rememberKey } from '@/utils/narvaroKeyStore';
 import { DEFAULT_STAMPS, sanitizeGroups, sanitizeNotes, sanitizeStamps, sanitizeTable } from '@/utils/narvaro';
+import { sanitizeProjektDoc } from '@/utils/narvaroProjects';
 import { createSaveQueue, type SaveQueue, type SaveQueueEvent } from '@/utils/saveQueue';
 
 /**
@@ -195,6 +197,7 @@ export function useNarvaroSync(userId: string | null, now: Date) {
     const weeks: Record<string, WeekDoc> = {};
     let stamps = [...DEFAULT_STAMPS];
     let templates: NarvaroData['templates'] = [];
+    let projects: NarvaroData['projects'] = [];
     let bad = 0;
     versions.current.clear();
     skip.current.clear();
@@ -205,13 +208,14 @@ export function useNarvaroSync(userId: string | null, now: Date) {
         const plain = await decryptJson(key, doc.payload);
         if (doc.key === SETTINGS_KEY) stamps = sanitizeSettingsDoc(plain).stamps;
         else if (doc.key === GRUPPER_KEY) templates = sanitizeGrupperDoc(plain).templates;
+        else if (doc.key === PROJEKT_KEY) projects = sanitizeProjektDoc(plain).projects;
         else if (isWeekKey(doc.key)) weeks[doc.key] = sanitizeWeekDoc(plain);
       } catch {
         bad++;
         skip.current.add(doc.key);
       }
     }
-    const fromServer = mergeWeeks(weeks, stamps, now, templates);
+    const fromServer = mergeWeeks(weeks, stamps, now, templates, projects);
     // Det som sparas jämförs mot serverns innehåll i samma form, så att
     // inläsningen inte i sig ger några sparningar.
     lastJson.current.clear();

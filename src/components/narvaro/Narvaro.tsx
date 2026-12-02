@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, Check, ChevronLeft, ChevronRight, ClipboardPaste, Copy, Download, Hourglass, Loader2, Lock, PenLine, Shuffle, Smartphone, Trash2, Users, X } from 'lucide-react';
+import { AlertTriangle, Check, ChevronLeft, ChevronRight, ClipboardPaste, Copy, Download, Hourglass, Layers, Loader2, Lock, PenLine, Shuffle, Smartphone, Trash2, Users, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { FeatureNavigation } from '@/components/FeatureNavigation';
@@ -17,6 +17,10 @@ import { NarvaroScheduleLine } from '@/components/narvaro/NarvaroScheduleLine';
 import { NarvaroWeekMap } from '@/components/narvaro/NarvaroWeekMap';
 import { NarvaroOwnerButton } from '@/components/narvaro/NarvaroOwnerButton';
 import { WholeDayBadge, WholeDayWarning } from '@/components/narvaro/NarvaroWholeDay';
+import { NarvaroProjectButton } from '@/components/narvaro/NarvaroProjectButton';
+import { NarvaroProjects } from '@/components/narvaro/NarvaroProjects';
+import { NarvaroProjectFollow } from '@/components/narvaro/NarvaroProjectFollow';
+import { useNarvaroProjects } from '@/hooks/useNarvaroProjects';
 import { ChipRow, NarvaroPassChips } from '@/components/narvaro/NarvaroPassChips';
 import { chip } from '@/components/narvaro/chip';
 import { ClassPicker } from '@/components/narvaro/NarvaroClassPicker';
@@ -77,7 +81,10 @@ import {
   toggleClassOnDay,
   toggleStamp,
   trimSessions,
+  isProjectGroups,
 } from '@/utils/narvaro';
+import { WeekInput, effectiveGroups, setProjectPasses } from '@/utils/narvaroProjectPasses';
+import { Project, projectStatus, removeProject, upsertProject } from '@/utils/narvaroProjects';
 import {
   GroupTemplate,
   applyTemplate,
@@ -90,7 +97,7 @@ import {
   updateTemplateFromPass,
   upsertTemplate,
 } from '@/utils/narvaroTemplates';
-import { GRUPPER_KEY, groupByWeek, isoWeekKey, knownClasses, latestSheets, removeSheet, renameClass, setSheet, weekHeading, weekMonday, weekOfSession } from '@/utils/narvaroDocs';
+import { GRUPPER_KEY, PROJEKT_KEY, groupByWeek, isoWeekKey, knownClasses, latestSheets, removeSheet, renameClass, setSheet, weekHeading, weekMonday, weekOfSession } from '@/utils/narvaroDocs';
 import { usePersistentState } from '@/hooks/usePersistentState';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useWakeLock } from '@/hooks/useWakeLock';
@@ -256,6 +263,12 @@ export default function Narvaro() {
   const weekEntries = thisWeek?.entries ?? NO_ENTRIES;
   const { ensureWeek } = schedule;
   useEffect(() => { ensureWeek(viewWeek); }, [viewWeek, ensureWeek]);
+  // Projekten: vilka pass i den visade veckan som hör till ett projekt, och
+  // det öppnade projektet (docs/plans/narvaro-projekt.md).
+  const projects = sync.data.projects;
+  const shownWeekInput: WeekInput = { week: viewWeek, sheets, classNames, weekEntries: shownSchedule?.entries ?? null };
+  const proj = useNarvaroProjects({ ...shownWeekInput, projects, isExample, allClasses, chosen });
+  const projIndex = proj.index;
   const teacherNames = useMemo(() => collectTeacherNames(weekEntries), [weekEntries]);
   const scheduleName = useNarvaroScheduleName(user?.username, teacherNames);
   // Vems ett pass är: schemat för den visade veckan och användarens rättelser.
@@ -282,11 +295,13 @@ export default function Narvaro() {
   const [mapMode, setMapMode] = usePersistentState(WEEK_MAP_KEY, sanitizeWeekMapMode, WEEK_MAP_DEFAULT);
   const mapDays = weekMapDays(isExample
     ? { sheets: { exempel: example }, allClasses: EXAMPLE_CLASS, chosen: EXAMPLE_CLASS, classNames: [], weekEntries: null, myName: '', notes, weekKey, now }
-    : { sheets, allClasses, chosen, classNames, weekEntries: shownSchedule?.entries ?? null, myName: scheduleName.name, notes, weekKey: viewWeek, now, passOwners });
+    : {
+      sheets, allClasses, chosen: proj.mapChosen, classNames, weekEntries: shownSchedule?.entries ?? null, myName: scheduleName.name,
+      notes, weekKey: viewWeek, now, passOwners, projectsAt: proj.projectsAt,
+    });
   // Mina pass: andras pass döljs i kartan och i mobilens passval.
   const [mineFilter, setMineFilter] = usePersistentState(MINE_FILTER_KEY, sanitizeMineFilter, MINE_DEFAULT);
-  const mapFilter: MineFilter = isExample ? 'all' : mineFilter;
-  const visibleMap = visibleCells(mapDays, mapFilter, { day, pass });
+  const visibleMap = visibleCells(mapDays, isExample ? 'all' : proj.mapFilter(mineFilter), { day, pass });
   // Veckoraden: veckor med ark eller noteringar, men bara de som har ett ark att visa.
   // Pricken räknar inte noteringar i andras pass, när veckans schema är inläst.
   const myName = scheduleName.name;
@@ -322,6 +337,39 @@ export default function Narvaro() {
     userPicked.current = true;
     setDay(d);
     setPass(p);
+    if (isExample || p === 'day') return;
+    // Ett projektpass: projektets klasser och läget Grupper (docs/plans/narvaro-projekt.md, 15.4).
+    const shownHere = selectionForDay(sheets, allClasses, proj.mapChosen, d);
+    const hit = proj.pick(
+      sessionKey(combineSheets(sheets, shownHere), d, p, viewNow),
+      shownHere,
+      k => ownerFn(combineSheets(sheets, [k]), d, [k])(p),
+    );
+    if (!hit) return;
+    setChosen(hit.classes);
+    setMode('groups');
+    setMobileView('groups');
+    setManageOpen(false);
+    setProjectsOpen(false);
+  };
+  /** Öppnar projektet i kartan: dess klasser, och den här veckan om den ligger i perioden. */
+  const openProjectNow = (id: string) => {
+    const p = projects.find(x => x.id === id);
+    if (!p) return;
+    proj.openProject(id);
+    setProjectsOpen(false);
+    userPicked.current = true;
+    const classes = allClasses.filter(k => p.classes.includes(k));
+    if (classes.length) setChosen(classes);
+    const inside = (w: string) => w >= p.first && w <= p.last;
+    const target = inside(weekKey) ? weekKey : shownWeeks.map(w => w.week).find(inside);
+    if (target) setViewWeek(target);
+  };
+  /** Ark och schema för en vecka, för att räkna fram projektens pass. */
+  const weekInputFor = (week: string): WeekInput => {
+    if (week === viewWeek) return shownWeekInput;
+    const weekSheets = Object.fromEntries(Object.entries(latestSheets(sync.data.tables, week)).map(([k, ref]) => [k, ref.table]));
+    return { week, sheets: weekSheets, classNames: Object.keys(weekSheets).filter(Boolean), weekEntries: schedule.weeks[week]?.entries ?? null };
   };
   const pickDay = (d: string) => pickPass(d, defaultPass(tableForDay(d), d, viewNow));
   const stepPass = (step: -1 | 1) => {
@@ -353,6 +401,8 @@ export default function Narvaro() {
   const [toast, setToast] = useState<string | null>(null);
   const [copyFallback, setCopyFallback] = useState<string | null>(null);
   const [exportOpen, setExportOpen] = useState(false);
+  // Sökningen exportdialogen öppnas med: tom, eller projektet från projektlistan.
+  const [exportQuery, setExportQuery] = useState('');
   const [armedDelete, setArmedDelete] = useState<string | null>(null);
   // Rutan för passets namn: utkastet, eller null när den är stängd.
   const [naming, setNaming] = useState<string | null>(null);
@@ -406,7 +456,11 @@ export default function Narvaro() {
   const gKey = groupsKey(key, nameClasses);
   const excludedHere = useMemo(() => new Set(excluded[gKey] ?? []), [excluded, gKey]);
   const active = present.filter(p => !excludedHere.has(p.name)).map(p => p.name);
-  const storedPass = groups[gKey];
+  // Passets grupper: de sparade, annars projektets indelning (lånad, sparas först när den ändras).
+  const effective = isExample
+    ? { pass: groups[gKey] ?? null, borrowed: false, project: undefined }
+    : effectiveGroups({ stored: groups[gKey], key, shown: nameClasses, index: projIndex, projects, templates: sync.data.templates, sheets });
+  const storedPass = effective.pass ?? undefined;
   const stored = storedPass?.groups;
   const view = stored ? groupView(stored, active) : null;
   // Mobilen: andra pass samma dag som har grupper, när det valda saknar.
@@ -448,6 +502,29 @@ export default function Narvaro() {
       : '',
   ].filter(Boolean).join(' ') : '';
   const wholeDayWarning = running && <WholeDayWarning running={runningText} onSwitch={() => pickPass(day, running)} />;
+  // Passets projekt: namnet först i rubriken, och knappen som lägger till eller tar bort passet.
+  const dayKeys = dayColumns(table, day).map(c => sessionKey(table, day, c.id, viewNow));
+  const passKeys = pass === 'day' ? dayKeys : [key];
+  const projectIds = isExample ? [] : Array.from(new Set(passKeys.flatMap(k => proj.projectsAt(k, selected))));
+  const shownLabel = projectIds.length && pass !== 'day' ? `${projectIds.map(id => proj.names[id]).join(' / ')} · ${label}` : label;
+  const changeProject = (id: string, keys: string[], include: boolean) => update(d => ({
+    ...d,
+    projects: d.projects.map((p: Project) => (p.id !== id ? p : {
+      ...setProjectPasses(p, weekInputFor(viewWeek), keys, selected, include),
+      updatedAt: new Date().toISOString(),
+    })),
+  }));
+  const projectControl = !isExample && (
+    <NarvaroProjectButton
+      here={projectIds.map(id => ({ id, name: proj.names[id] }))}
+      candidates={projects
+        .filter(p => projectStatus(p, viewWeek) !== 'ended' && p.classes.some(k => selected.includes(k)) && (pass === 'day' || !projectIds.includes(p.id)))
+        .map(p => ({ id: p.id, name: p.name }))}
+      wholeDay={pass === 'day'}
+      onAdd={(id, whole) => { changeProject(id, whole ? dayKeys : [key], true); setToast(`Tillagt i ${proj.names[id]}`); }}
+      onRemove={id => { changeProject(id, passKeys, false); setToast(`Borttaget ur ${proj.names[id]}`); }}
+    />
+  );
 
   const updateSession = (fn: (s: SessionNotes) => SessionNotes) =>
     setNotes({ ...notes, [key]: { ...fn(sess), label } });
@@ -463,14 +540,21 @@ export default function Narvaro() {
   };
   useEffect(() => setNaming(null), [key]);
   // Slumpade och tomma grupper är inte längre en indelnings: namnen och `from` släpps.
-  const saveGroups = (next: PassGroups | string[][]) =>
-    setGroups(trimSessions({ ...groups, [gKey]: Array.isArray(next) ? { groups: next } : next }, MAX_STORED_GROUP_SESSIONS));
+  // Ett projektpass grupper märks med projektet och räknas inte in i gränsen för sparade pass.
+  const saveGroups = (next: PassGroups | string[][]) => {
+    const pg: PassGroups = Array.isArray(next) ? { groups: next } : next;
+    const tagged = effective.project ? { ...pg, project: effective.project } : pg;
+    setGroups(trimSessions({ ...groups, [gKey]: tagged }, MAX_STORED_GROUP_SESSIONS, isProjectGroups));
+  };
 
   /* ---------- sparade indelningar ---------- */
   // Indelningarna är alltid de riktiga, även när exemplet visas, men läggs inte på exemplets pass.
   const templates = sync.data.templates;
   const setTemplates = (fn: (list: GroupTemplate[]) => GroupTemplate[]) => update(d => ({ ...d, templates: fn(d.templates) }));
   const [manageOpen, setManageOpen] = useState(false);
+  const [projectsOpen, setProjectsOpen] = useState(false);
+  // Projektet vars elever och grupper följs, i projektvyn.
+  const [followId, setFollowId] = useState<string | null>(null);
   const [ask, setAsk] = useState<TemplateAsk | null>(null);
   const fromTemplate = (storedPass?.from && templates.find(t => t.id === storedPass.from)) || null;
   /** Klasserna som visas när indelningen läggs på, och var grupperna sparas. */
@@ -487,7 +571,7 @@ export default function Narvaro() {
     userPicked.current = true;
     if (classes.join('+') !== selected.join('+')) setChosen(classes);
     if (replace) {
-      setSavedGroups(trimSessions({ ...savedGroups, [gk]: applyTemplate(t, tbl.people) }, MAX_STORED_GROUP_SESSIONS));
+      setSavedGroups(trimSessions({ ...savedGroups, [gk]: applyTemplate(t, tbl.people) }, MAX_STORED_GROUP_SESSIONS, isProjectGroups));
       setToast(`${t.name} lagd på`);
     }
     setMode('groups');
@@ -497,7 +581,9 @@ export default function Narvaro() {
   const requestApply = (id: string, askFirst = true) => {
     const t = templates.find(x => x.id === id);
     if (!t || isExample) return;
-    const has = !!savedGroups[applyTarget(t).gk]?.groups.some(g => g.length);
+    const gk = applyTarget(t).gk;
+    // Projektets lånade grupper räknas också: de syns i passet.
+    const has = !!(savedGroups[gk] ?? (gk === gKey ? storedPass : undefined))?.groups.some(g => g.length);
     if (!has) applyNow(id);
     else if (askFirst) setAsk({ kind: 'replace', id, name: t.name });
     else applyNow(id, false);
@@ -753,7 +839,18 @@ export default function Narvaro() {
                 </Button>
               )}
               {!isExample && (
-                <Button variant="neutral" className="sp-btn" onClick={() => setExportOpen(true)} title="Kopiera eller ladda ner noteringarna som text, med schemats titel och innehåll">
+                <Button
+                  variant="neutral"
+                  className="sp-btn"
+                  aria-pressed={projectsOpen}
+                  onClick={() => { setProjectsOpen(o => !o); setManageOpen(false); setFollowId(null); }}
+                  title="Projekt: teman över flera pass och klasser"
+                >
+                  <Layers /> Projekt
+                </Button>
+              )}
+              {!isExample && (
+                <Button variant="neutral" className="sp-btn" onClick={() => { setExportQuery(''); setExportOpen(true); }} title="Kopiera eller ladda ner noteringarna som text, med schemats titel och innehåll">
                   <Download /> Exportera
                 </Button>
               )}
@@ -785,7 +882,7 @@ export default function Narvaro() {
         ) : (<>
         {mobile && (
           <NarvaroMobileHeader
-            label={label}
+            label={shownLabel}
             count={present.length}
             status={<SaveIndicator status={sync.saveStatus} />}
             view={mobileView}
@@ -948,6 +1045,15 @@ export default function Narvaro() {
             filter={isExample ? undefined : mineFilter}
             onFilter={setMineFilter}
             hidden={visibleMap.hidden}
+            projectNames={proj.names}
+            project={proj.open ? {
+              name: proj.open.name,
+              period: proj.open.first === proj.open.last
+                ? `v. ${weekNumber(proj.open.first)}`
+                : `v. ${weekNumber(proj.open.first)}–${weekNumber(proj.open.last)}`,
+              inPeriod: viewWeek >= proj.open.first && viewWeek <= proj.open.last,
+              onClose: proj.closeProject,
+            } : undefined}
           />
         )}
 
@@ -968,8 +1074,26 @@ export default function Narvaro() {
               ownerOf={isExample ? undefined : c => colOwner(c.id)}
               filter={mineFilter}
               onFilter={setMineFilter}
+              projectOf={proj.open ? c => proj.projectsAt(sessionKey(table, day, c.id, viewNow), proj.open!.classes).includes(proj.open!.id) : undefined}
+              onCloseProject={proj.closeProject}
             />
             {ownerControl && <ChipRow label="Vems">{ownerControl}</ChipRow>}
+            {!isExample && projects.some(p => projectStatus(p, weekKey) !== 'ended') && (
+              <ChipRow label="Projekt">
+                {projects.filter(p => projectStatus(p, weekKey) !== 'ended').map(p => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    className={chip(proj.open?.id === p.id)}
+                    aria-pressed={proj.open?.id === p.id}
+                    onClick={() => (proj.open?.id === p.id ? proj.closeProject() : openProjectNow(p.id))}
+                  >
+                    {p.name}
+                  </button>
+                ))}
+                {projectControl}
+              </ChipRow>
+            )}
           </>) : (<>
             <div className="flex items-start gap-3">
               <Button variant="neutral" size="icon" className="sp-btn mt-0.5 shrink-0" aria-label="Föregående pass" onClick={() => stepPass(-1)}>
@@ -978,7 +1102,7 @@ export default function Narvaro() {
               <div className="flex min-w-0 flex-1 flex-col gap-1">
                 <div className="flex flex-wrap items-center gap-2">
                   {pass === 'day' && <WholeDayBadge />}
-                  <h1 className="text-2xl font-bold leading-tight">{label}</h1>
+                  <h1 className="text-2xl font-bold leading-tight">{shownLabel}</h1>
                   {namingControl}
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -986,6 +1110,7 @@ export default function Narvaro() {
                     <NarvaroScheduleLine entries={scheduleEntries} myName={scheduleName.name} resolveRoom={schedule.resolveRoom} emptyText={scheduleEmpty} />
                   )}
                   {ownerControl}
+                  {projectControl}
                 </div>
               </div>
               <Button variant="neutral" size="icon" className="sp-btn mt-0.5 shrink-0" aria-label="Nästa pass" onClick={() => stepPass(1)}>
@@ -1005,7 +1130,7 @@ export default function Narvaro() {
                   role="tab"
                   type="button"
                   aria-selected={mode === m}
-                  onClick={() => { setMode(m); setManageOpen(false); }}
+                  onClick={() => { setMode(m); setManageOpen(false); setProjectsOpen(false); }}
                   className={cn(
                     'flex items-center gap-2 px-4 py-1.5 text-sm font-semibold [&+&]:border-l-frame [&+&]:border-ui-line',
                     mode === m ? 'bg-ui-mark-green text-ui-mark-fg' : 'bg-ui-paper hover:bg-ui-surface-3',
@@ -1173,6 +1298,45 @@ export default function Narvaro() {
             onClose={() => setManageOpen(false)}
           />
         )}
+        {!mobile && projectsOpen && !isExample && followId && projects.some(p => p.id === followId) && (
+          <NarvaroProjectFollow
+            project={projects.find(p => p.id === followId)!}
+            templates={templates}
+            stamps={stamps}
+            tables={sync.data.tables}
+            notes={savedNotes}
+            groups={savedGroups}
+            schedules={schedule.weeks}
+            ensureWeek={ensureWeek}
+            onCopy={text => copyText(text)}
+            onClose={() => setFollowId(null)}
+          />
+        )}
+        {!mobile && projectsOpen && !isExample && !(followId && projects.some(p => p.id === followId)) && (
+          <NarvaroProjects
+            projects={projects}
+            templates={templates}
+            classes={Object.keys(knownClasses(sync.data.tables)).filter(Boolean).sort((a, b) => a.localeCompare(b, 'sv'))}
+            defaultClasses={selected}
+            currentWeek={weekKey}
+            sheetWeeks={new Set(Object.keys(sync.data.tables).filter(w => Object.keys(sync.data.tables[w]).length > 0))}
+            weekInput={weekInputFor}
+            ensureWeek={ensureWeek}
+            status={sync.statusOf(PROJEKT_KEY)}
+            now={now}
+            onSave={p => update(d => ({ ...d, projects: upsertProject(d.projects, p) }))}
+            onDelete={id => { update(d => ({ ...d, projects: removeProject(d.projects, id) })); if (proj.open?.id === id) proj.closeProject(); }}
+            onOpen={openProjectNow}
+            onExport={id => {
+              const p = projects.find(x => x.id === id);
+              if (!p) return;
+              setExportQuery(`projekt: "${p.name.replace(/"/g, '')}"`);
+              setExportOpen(true);
+            }}
+            onFollow={setFollowId}
+            onClose={() => setProjectsOpen(false)}
+          />
+        )}
         <NarvaroTemplateAsk
           ask={ask}
           templates={templates}
@@ -1182,7 +1346,7 @@ export default function Narvaro() {
           onUpdate={t => { setAsk(null); setTemplates(list => upsertTemplate(list, t)); setToast('Indelningen uppdaterad'); }}
         />
 
-        {!mobile && !manageOpen && (<>
+        {!mobile && !manageOpen && !(projectsOpen && !isExample) && (<>
 
         <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(150px,1fr))]">
           {present.length ? present.map(p => {
@@ -1321,6 +1485,7 @@ export default function Narvaro() {
           shownKey={key}
           shownClasses={selected}
           onCopy={copyText}
+          initialQuery={exportQuery}
         />
       )}
 

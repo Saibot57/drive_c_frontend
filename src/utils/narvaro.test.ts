@@ -478,6 +478,14 @@ describe('grupper', () => {
   it('rensar de äldsta passen', () => {
     expect(Object.keys(trimSessions({ '2026-01-03': 1, '2026-01-01': 1, '2026-01-02': 1 }, 2))).toEqual(['2026-01-03', '2026-01-02']);
   });
+
+  it('räknar inte och rensar inte det som ska behållas (projektpass)', () => {
+    const store = { '2026-01-01': { project: 'p' }, '2026-01-02': {}, '2026-01-03': {}, '2026-01-04': {} };
+    const kept = trimSessions<{ project?: string }>(store, 2, g => !!g.project);
+    expect(Object.keys(kept).sort()).toEqual(['2026-01-01', '2026-01-03', '2026-01-04']);
+    const one = { '2026-01-01': { project: 'p' }, '2026-01-02': {} };
+    expect(trimSessions<{ project?: string }>(one, 1, g => !!g.project)).toBe(one);
+  });
 });
 
 describe('lagring', () => {
@@ -508,10 +516,14 @@ describe('lagring', () => {
       'k#Rosa': { groups: [['A'], ['B'], []], names: ['  Röda  ', 7], from: 't1' },
       'k#Grön': { groups: [['A']], names: ['', ''], from: 3 },
       'k#Blå': { groups: [['A']], names: ['x'.repeat(50)] },
+      'k#Röd': { groups: [['A']], project: 'p1' },
+      'k#Gul': { groups: [['A']], project: 5 },
     })).toEqual({
       'k#Rosa': { groups: [['A'], ['B'], []], names: ['Röda', '', ''], from: 't1' },
       'k#Grön': { groups: [['A']] },
       'k#Blå': { groups: [['A']], names: ['x'.repeat(30)] },
+      'k#Röd': { groups: [['A']], project: 'p1' },
+      'k#Gul': { groups: [['A']] },
     });
   });
 

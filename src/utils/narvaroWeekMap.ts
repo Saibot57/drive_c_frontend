@@ -53,6 +53,8 @@ export type WeekMapCell = {
   /** Ingen är markerad i arket och ingen är tillagd för hand. */
   empty: boolean;
   hasNotes: boolean;
+  /** Projekten (id) passet hör till för de valda klasserna (docs/plans/narvaro-projekt.md). */
+  projects: string[];
 };
 
 export type WeekMapDay = { day: string; date: Date; isToday: boolean; cells: WeekMapCell[] };
@@ -74,6 +76,8 @@ export type WeekMapInput = {
   now: Date;
   /** Användarens rättelser av vems passen är. */
   passOwners?: PassOwners;
+  /** Projekten som har passet för någon av klasserna (`projectsAt`). */
+  projectsAt?: (key: string, classes: string[]) => string[];
 };
 
 const sameDate = (a: Date, b: Date) =>
@@ -121,7 +125,8 @@ export function weekMapDays(input: WeekMapInput): WeekMapDay[] {
         pass: col.id,
         columns: [col.id],
         letters: col.letter || String(col.index + 1),
-        time: first ? first.startTime : sheetTime(col.time),
+        // Ett heldagspass står för flera kolumner; rutan får då kolumnens tid.
+        time: first && !(wholeDay.has(first.instanceId) && col.time) ? first.startTime : sheetTime(col.time),
         title: first ? first.title.trim() : col.pass,
         teachers: first ? splitTeacherNames(first.teacher) : [],
         more: Math.max(0, shown.length - 1),
@@ -130,8 +135,10 @@ export function weekMapDays(input: WeekMapInput): WeekMapDay[] {
         present: count,
         empty: count === 0,
         hasNotes: notesFor(notes, key, sheets, selected),
+        projects: input.projectsAt?.(key, selected) ?? [],
       };
-      const fullDay = shown.length === 1 && wholeDay.has(first.instanceId) ? first : null;
+      // Ett projektpass slås inte ihop till Hela dagen: varje pass har egna anteckningar.
+      const fullDay = shown.length === 1 && wholeDay.has(first.instanceId) && !cell.projects.length ? first : null;
       return { cell, fullDay };
     });
 
@@ -158,6 +165,7 @@ export function weekMapDays(input: WeekMapInput): WeekMapDay[] {
         present: count,
         empty: count === 0,
         hasNotes: notesFor(notes, key, sheets, selected) || group.some(c => c.hasNotes),
+        projects: [],
       });
       i = j;
     }
@@ -191,16 +199,23 @@ export function adjacentPass(days: WeekMapDay[], day: string, pass: PassChoice, 
 export type VisibleWeek = { days: WeekMapDay[]; hidden: number };
 
 /**
- * Kartan i läget Mina pass: andras pass döljs. Det valda passet visas ändå,
- * så att sidan inte står på ett pass som inte syns.
+ * Kartan i läget Mina pass: andras pass döljs. Med ett öppnat projekt
+ * (`{ project }`) döljs i stället pass utanför projektet, också användarens
+ * egna. Det valda passet visas ändå, så att sidan inte står på ett pass som
+ * inte syns.
  */
-export function visibleCells(days: WeekMapDay[], filter: MineFilter, selected?: { day: string; pass: PassChoice }): VisibleWeek {
+export function visibleCells(
+  days: WeekMapDay[],
+  filter: MineFilter | { project: string },
+  selected?: { day: string; pass: PassChoice },
+): VisibleWeek {
   if (filter === 'all') return { days, hidden: 0 };
+  const shows = (cell: WeekMapCell) => (filter === 'mine' ? shownAsMine(cell.owner) : cell.projects.includes(filter.project));
   let hidden = 0;
   const out = days.map(d => ({
     ...d,
     cells: d.cells.filter(cell => {
-      const keep = shownAsMine(cell.owner) || (!!selected && selected.day === d.day && isCellSelected(cell, selected.pass));
+      const keep = shows(cell) || (!!selected && selected.day === d.day && isCellSelected(cell, selected.pass));
       if (!keep) hidden++;
       return keep;
     }),

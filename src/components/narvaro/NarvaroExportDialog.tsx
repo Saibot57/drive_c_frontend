@@ -11,6 +11,7 @@ import { downloadBlob } from '@/utils/download';
 import type { NarvaroData } from '@/utils/narvaroDocs';
 import { ExportInput, exportClasses, exportFileName, exportHtml, exportItems, exportRows, exportText, exportWeeks } from '@/utils/narvaroExport';
 import { matchItem, parseQuery, removePart } from '@/utils/narvaroSearch';
+import { projectExport } from '@/utils/narvaroProjectPasses';
 import { XLSX_MIME, buildXlsx } from '@/utils/xlsx';
 
 /**
@@ -18,12 +19,17 @@ import { XLSX_MIME, buildXlsx } from '@/utils/xlsx';
  * "Bara mina pass" och klasser. Kopiera ger texten för de kryssade passen,
  * och .txt och Excel samma pass. Allt byggs i `utils/narvaroExport.ts` och
  * `utils/narvaroSearch.ts`; se docs/plans/narvaro-mina-pass.md, avsnitt 4.
+ * Projektens pass kommer med även utan noteringar när närvaron är tagen, och
+ * `projekt:` i sökningen visar dem också när "Bara mina pass" är i
+ * (docs/plans/narvaro-projekt.md, avsnitt 16).
  */
 
 type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  data: Pick<NarvaroData, 'tables' | 'notes' | 'groups' | 'passNames' | 'passOwners' | 'stamps'>;
+  data: Pick<NarvaroData, 'tables' | 'notes' | 'groups' | 'passNames' | 'passOwners' | 'stamps' | 'projects' | 'templates'>;
+  /** Sökningen när dialogen öppnas, t.ex. `projekt: "Dockteater"`. Då markeras alla pass som visas. */
+  initialQuery?: string;
   schedules: ScheduleWeeks;
   ensureWeek: (week: string) => void;
   myName: string;
@@ -39,9 +45,20 @@ type Props = {
 const LABEL = 'font-mono text-2xs font-bold uppercase tracking-widest text-ui-muted';
 
 export function NarvaroExportDialog({
-  open, onOpenChange, data, schedules, ensureWeek, myName, resolveRoom, shownKey, shownClasses, onCopy,
+  open, onOpenChange, data, schedules, ensureWeek, myName, resolveRoom, shownKey, shownClasses, onCopy, initialQuery = '',
 }: Props) {
-  const weeks = useMemo(() => exportWeeks(data.notes).map(w => w.week), [data.notes]);
+  // Projektens pass, lånade grupper och namn, och veckorna de finns i.
+  const projectData = useMemo(() => projectExport({
+    projects: data.projects,
+    templates: data.templates,
+    tables: data.tables,
+    groups: data.groups,
+    schedules: Object.fromEntries(Object.entries(schedules).map(([w, s]) => [w, s?.entries ?? null])),
+  }), [data.projects, data.templates, data.tables, data.groups, schedules]);
+  const weeks = useMemo(
+    () => Array.from(new Set([...exportWeeks(data.notes).map(w => w.week), ...projectData.weeks])).sort().reverse(),
+    [data.notes, projectData.weeks],
+  );
   const classChoices = useMemo(() => exportClasses(data.tables, weeks), [data.tables, weeks]);
   const [classes, setClasses] = useState<string[]>([]);
   const [query, setQuery] = useState('');
@@ -59,7 +76,7 @@ export function NarvaroExportDialog({
     classes: pickedClasses,
     tables: data.tables,
     notes: data.notes,
-    groups: data.groups,
+    groups: projectData.groups,
     passNames: data.passNames,
     passOwners: data.passOwners,
     stamps: data.stamps,
@@ -68,8 +85,10 @@ export function NarvaroExportDialog({
     myName,
     resolveRoom,
     today: new Date(),
+    extra: projectData.extra,
+    projectsOf: projectData.projectsOf,
     // `pickedClasses` är en ny lista varje rendering; nyckeln står för den.
-  }), [weeks, pickedClasses.join('+'), data, schedules, myName, resolveRoom]); // eslint-disable-line react-hooks/exhaustive-deps
+  }), [weeks, pickedClasses.join('+'), data, schedules, myName, resolveRoom, projectData]); // eslint-disable-line react-hooks/exhaustive-deps
   const items = useMemo(() => exportItems(base), [base]);
   const loading = weeks.some(w => schedules[w] === undefined);
 
@@ -78,23 +97,27 @@ export function NarvaroExportDialog({
   useEffect(() => {
     if (!open) return;
     preselected.current = false;
-    setClasses([...shownClasses]);
-    setQuery('');
+    // Från ett projekt: alla projektets klasser, så att inget pass faller bort.
+    setClasses(initialQuery ? [...classChoices] : [...shownClasses]);
+    setQuery(initialQuery);
     setPicked(new Set());
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const parsed = useMemo(() => parseQuery(query, data.stamps), [query, data.stamps]);
+  // `projekt:` visar projektets pass, också andras.
+  const byProject = parsed.projects.length > 0;
+  // Nyast vecka först; inom veckan i tidsordning.
+  const visible = useMemo(() => items
+    .filter(i => (byProject || !mineOnly || i.owner !== 'other') && matchItem(i, parsed))
+    .sort((a, b) => b.week.localeCompare(a.week)), [items, mineOnly, parsed, byProject]);
   useEffect(() => {
     if (!open || preselected.current) return;
-    const here = items.filter(i => i.id.startsWith(`${shownKey}|`));
+    // Från ett projekt: alla pass som visas. Annars passet som visas på sidan.
+    const here = initialQuery ? visible : items.filter(i => i.id.startsWith(`${shownKey}|`));
     if (!here.length) return;
     preselected.current = true;
     setPicked(new Set(here.map(i => i.id)));
-  }, [open, items]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const parsed = useMemo(() => parseQuery(query, data.stamps), [query, data.stamps]);
-  // Nyast vecka först; inom veckan i tidsordning.
-  const visible = useMemo(() => items
-    .filter(i => (!mineOnly || i.owner !== 'other') && matchItem(i, parsed))
-    .sort((a, b) => b.week.localeCompare(a.week)), [items, mineOnly, parsed]);
+  }, [open, items, visible]); // eslint-disable-line react-hooks/exhaustive-deps
   // Alla markerade pass exporteras, också de som sökningen eller "Bara mina pass" döljer just nu.
   const chosen = items.filter(i => picked.has(i.id));
   const hiddenPicked = chosen.filter(i => !visible.includes(i));
@@ -135,16 +158,17 @@ export function NarvaroExportDialog({
         </DialogHeader>
 
         {weeks.length === 0 ? (
-          <p className="text-sm text-ui-muted">Det finns inga noteringar att exportera än.</p>
+          <p className="text-sm text-ui-muted">Det finns inga noteringar eller projektpass att exportera än.</p>
         ) : (
           <div className="flex flex-col gap-3">
             <NarvaroExportSearch query={query} onQuery={setQuery} parts={parsed.parts} onRemove={p => setQuery(removePart(query, p))} />
 
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <label className="inline-flex items-center gap-1.5 text-sm font-semibold">
-                <input type="checkbox" checked={mineOnly} onChange={e => setMineOnly(e.target.checked)} />
+                <input type="checkbox" checked={mineOnly && !byProject} disabled={byProject} onChange={e => setMineOnly(e.target.checked)} />
                 Bara mina pass
               </label>
+              {byProject && <span className="text-xs text-ui-muted">Bara mina pass gäller inte projekt.</span>}
               {classChoices.length > 1 && (
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className={LABEL}>Klasser</span>
