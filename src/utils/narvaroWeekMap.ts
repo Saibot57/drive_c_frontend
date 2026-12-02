@@ -257,3 +257,27 @@ export type WeekMapMode = 'week' | 'day';
 
 /** Kartans läge per enhet: hela veckan eller bara den valda dagen. */
 export const sanitizeWeekMapMode = (raw: unknown): WeekMapMode => (raw === 'day' ? 'day' : 'week');
+
+/**
+ * Passet att börja på i kartan: det som pågår eller kommer härnäst (från en
+ * timme och en kvart före nu, så att ett pågående pass räknas), annars veckans
+ * första. Null när kartan saknar rutor. Används med ett öppnat projekt, så
+ * att sidan inte väljer ett pass utanför projektet
+ * (docs/plans/narvaro-projekt.md, avsnitt 22).
+ */
+export function startCell(days: WeekMapDay[], now: Date): { day: string; pass: PassChoice } | null {
+  const flat = days.flatMap(d => d.cells.map(cell => ({ d, cell })));
+  if (!flat.length) return null;
+  const minutes = (t: string) => {
+    const m = /^(\d{2}):(\d{2})/.exec(t);
+    return m ? Number(m[1]) * 60 + Number(m[2]) : 0;
+  };
+  const at = (x: (typeof flat)[number]) => {
+    const t = new Date(x.d.date);
+    t.setHours(0, minutes(x.cell.time), 0, 0);
+    return t.getTime();
+  };
+  const from = now.getTime() - 75 * 60 * 1000;
+  const next = flat.find(x => at(x) >= from) ?? flat[0];
+  return { day: next.d.day, pass: next.cell.pass };
+}

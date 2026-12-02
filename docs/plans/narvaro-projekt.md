@@ -811,6 +811,36 @@ mobilläget.
    ett pass öppnas i Grupper.
 10. En äldre flik (före steg 2) ändrar en stämpel: projekten finns kvar.
 
+## 22. Filtret i ett öppnat projekt (2026-12-02)
+
+Tobias öppnade Dockteatern och såg ett pass utanför projektet (måndagens
+Tema Oliv), och klasschippen filtrerade inte kartan. Orsakerna:
+
+- När veckan byttes valde sidan ett startpass utan att känna till projekt
+  (`defaultMyPass`), och kartan visar alltid det valda passet
+  (`visibleCells`).
+- Med öppnat projekt räknades kartan på alla projektets klasser, oavsett
+  chippen. Chippen styrde bara passkortet.
+- Minst en klass måste vara vald, eftersom passkortet visar ett pass för
+  minst en klass.
+
+Beslut:
+
+| Fråga | Beslut |
+|---|---|
+| Klasschippen med öppnat projekt | Ett eget filter, skilt från sidans klassval. Bara projektets klasser, alla valda när projektet öppnas, minst en. Kartan och ‹ › visar projektets pass för de valda klasserna. |
+| Ihop och filtret | Passet visas bara för filtrets klasser: med Oliv vald visar Dockteaterns pass bara Olivs elever. De gemensamma grupperna (sparade för alla klasserna) syns då inte; de syns igen med alla klasser valda. Klassvisa indelningar (var för sig) syns som förut. |
+| Startpasset | När projektet öppnas, veckan byts eller filtret ändras och det valda passet inte hör till projektet väljs projektets pass som pågår eller kommer härnäst (`startCell`), annars veckans första. |
+| Veckoraden | Bara veckorna i projektets period. |
+
+Byggt 2026-12-02: `projectFilterClasses`, `toggleProjectFilter` och
+`pickProjectPass(…, only)` i `narvaroProjectPasses.ts`, `startCell` i
+`narvaroWeekMap.ts`, filtret i `useNarvaroProjects` (per projekt, i minnet),
+och kopplingen i `Narvaro.tsx` (chippen, effekten för startpasset och
+veckoraden). Med test. Provat i webbläsaren mot det påhittade API:t: ett pass
+utanför projektet byts mot projektets när projektet öppnas, och Oliv ensam ger
+3 i stället för 6 närvarande i ett ihop-pass.
+
 ## 21. Avvikelser från planen
 
 Skrivs av sessionen som bygger stegen.
