@@ -833,7 +833,7 @@ Beslut:
 | Startpasset | När projektet öppnas, veckan byts eller filtret ändras och det valda passet inte hör till projektet väljs projektets pass som pågår eller kommer härnäst (`startCell`), annars veckans första. |
 | Veckoraden | Bara veckorna i projektets period. |
 
-Byggt 2026-12-02: `projectFilterClasses`, `toggleProjectFilter` och
+Byggt 2026-12-02 (#303): `projectFilterClasses`, `toggleProjectFilter` och
 `pickProjectPass(…, only)` i `narvaroProjectPasses.ts`, `startCell` i
 `narvaroWeekMap.ts`, filtret i `useNarvaroProjects` (per projekt, i minnet),
 och kopplingen i `Narvaro.tsx` (chippen, effekten för startpasset och
