@@ -303,14 +303,33 @@ export function pickProjectPass(input: {
   shown: readonly string[];
   chosen: readonly string[];
   ownerOfClass: (klass: string) => Owner;
+  /**
+   * Klassfiltret i det öppnade projektet. Passet visas bara för de klasserna,
+   * också när klasserna är ihop (docs/plans/narvaro-projekt.md, avsnitt 22).
+   */
+  only?: readonly string[];
 }): { project: Project; classes: string[] } | null {
-  const { index, projects, key, openId, shown, chosen, ownerOfClass } = input;
+  const { index, projects, key, openId, shown, chosen, ownerOfClass, only } = input;
   const hits = (index.get(key) ?? []).filter(h => h.id === openId || h.classes.some(k => shown.includes(k)));
   const hit = hits.find(h => h.id === openId) ?? hits[0];
   const project = hit && projects.find(p => p.id === hit.id);
   if (!hit || !project) return null;
-  const classes = projectClasses({ project, hit: hit.classes, chosen, ownerOfClass });
+  const inFilter = only && hit.id === openId ? hit.classes.filter(k => only.includes(k)) : hit.classes;
+  const classes = projectClasses({ project, hit: inFilter, chosen, ownerOfClass });
   return classes.length ? { project, classes } : null;
+}
+
+/** Projektets klasser som har ark, med filtret: de valda, eller alla när inget giltigt är valt. */
+export function projectFilterClasses(project: Project, allClasses: readonly string[], filter: readonly string[]): string[] {
+  const all = allClasses.filter(k => project.classes.includes(k));
+  const picked = all.filter(k => filter.includes(k));
+  return picked.length ? picked : all;
+}
+
+/** Växlar en klass i filtret. Den sista valda klassen går inte att välja bort. */
+export function toggleProjectFilter(current: readonly string[], klass: string): string[] {
+  const next = current.includes(klass) ? current.filter(k => k !== klass) : [...current, klass];
+  return next.length ? next : [...current];
 }
 
 /* ---------- veckor och tider för redigeringen ---------- */

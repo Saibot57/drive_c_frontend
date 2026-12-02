@@ -1,12 +1,19 @@
 'use client';
 
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import type { ScheduledEntry } from '@/types/schedule';
 import { usePersistentState } from '@/hooks/usePersistentState';
 import type { Sheets } from '@/utils/narvaroDocs';
 import type { MineFilter, Owner } from '@/utils/narvaroMine';
 import { OPEN_PROJECT_KEY, Project, sanitizeOpenProject } from '@/utils/narvaroProjects';
-import { ProjectIndex, pickProjectPass, projectIndex, projectsAt as projectsAtIndex } from '@/utils/narvaroProjectPasses';
+import {
+  ProjectIndex,
+  pickProjectPass,
+  projectFilterClasses,
+  projectIndex,
+  projectsAt as projectsAtIndex,
+  toggleProjectFilter,
+} from '@/utils/narvaroProjectPasses';
 
 /**
  * Projekten i Närvarorutor för sidan: uppslaget för den visade veckan och
@@ -44,18 +51,34 @@ export function useNarvaroProjects(input: NarvaroProjectsInput) {
   const names = useMemo(() => Object.fromEntries(projects.map(p => [p.id, p.name])), [projects]);
   const projectsAt = useCallback((key: string, classes: readonly string[]) => projectsAtIndex(index, key, classes), [index]);
 
-  /** Med öppnat projekt räknas kartan på projektets klasser, oavsett sidans val. */
-  const mapChosen: string[] = open ? allClasses.filter(k => open.classes.includes(k)) : [...chosen];
+  // Klassfiltret i det öppnade projektet, skilt från sidans klassval. Det
+  // gäller bara projektet det sattes i; ett annat projekt börjar med alla klasser.
+  const [filterState, setFilterState] = useState<{ id: string; classes: string[] }>({ id: NO_PROJECT, classes: [] });
+  const filter: string[] = open
+    ? projectFilterClasses(open, allClasses, filterState.id === open.id ? filterState.classes : [])
+    : [];
+  /** Växlar en klass i filtret och ger det nya filtret. */
+  const toggleFilter = (klass: string): string[] => {
+    if (!open) return [];
+    const next = toggleProjectFilter(filter, klass);
+    setFilterState({ id: open.id, classes: next });
+    return next;
+  };
+
+  /** Med öppnat projekt räknas kartan på filtrets klasser, oavsett sidans val. */
+  const mapChosen: string[] = open ? filter : [...chosen];
   const mapFilter = (mine: MineFilter): MineFilter | { project: string } => (open ? { project: open.id } : mine);
 
-  /** Projektet och klasserna när användaren väljer passet, eller null. */
-  const pick = (key: string, shown: readonly string[], ownerOfClass: (klass: string) => Owner) =>
-    pickProjectPass({ index, projects, key, openId: open?.id ?? NO_PROJECT, shown, chosen, ownerOfClass });
+  /** Projektet och klasserna när användaren väljer passet, eller null. `only` är ett annat filter än det sparade. */
+  const pick = (key: string, shown: readonly string[], ownerOfClass: (klass: string) => Owner, only?: readonly string[]) =>
+    pickProjectPass({ index, projects, key, openId: open?.id ?? NO_PROJECT, shown, chosen, ownerOfClass, only: open ? only ?? filter : undefined });
 
   return {
     index,
     open,
-    openProject: (id: string) => setOpenId(id),
+    openProject: (id: string) => { setOpenId(id); setFilterState({ id, classes: [] }); },
+    filter,
+    toggleFilter,
     closeProject: () => setOpenId(NO_PROJECT),
     names,
     projectsAt,
