@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import { WholeDayBadge } from '@/components/narvaro/NarvaroWholeDay';
 import { ChevronDown, ChevronUp, PenLine, Undo2, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { STAMP_BG, StampTag } from '@/components/narvaro/stampStyle';
@@ -30,6 +31,8 @@ const splitName = (name: string) => {
 
 type HeaderProps = {
   label: string;
+  /** Hela dagen är valt: en etikett före rubriken, som inte kortas av. */
+  wholeDay?: boolean;
   count: number;
   status: React.ReactNode;
   view: MobileView;
@@ -44,7 +47,7 @@ type HeaderProps = {
 
 /** Den kompakta raden överst: passet, vyn och vägen ut. */
 export function NarvaroMobileHeader({
-  label, count, status, view, onView, hasGroups, pickerOpen, onTogglePicker, onExit, schedule,
+  label, count, status, view, onView, hasGroups, pickerOpen, onTogglePicker, onExit, schedule, wholeDay,
 }: HeaderProps) {
   const shown = hasGroups ? view : 'class';
   return (
@@ -57,6 +60,7 @@ export function NarvaroMobileHeader({
           className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
           title="Byt klass, dag eller pass"
         >
+          {wholeDay && <WholeDayBadge />}
           <span className="truncate text-lg font-bold leading-tight">{label}</span>
           {pickerOpen ? <ChevronUp size={18} className="shrink-0" /> : <ChevronDown size={18} className="shrink-0" />}
         </button>

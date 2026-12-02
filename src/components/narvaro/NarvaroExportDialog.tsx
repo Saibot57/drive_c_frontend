@@ -118,7 +118,9 @@ export function NarvaroExportDialog({
     preselected.current = true;
     setPicked(new Set(here.map(i => i.id)));
   }, [open, items, visible]); // eslint-disable-line react-hooks/exhaustive-deps
-  const chosen = visible.filter(i => picked.has(i.id));
+  // Alla markerade pass exporteras, också de som sökningen eller "Bara mina pass" döljer just nu.
+  const chosen = items.filter(i => picked.has(i.id));
+  const hiddenPicked = chosen.filter(i => !visible.includes(i));
   const only = useMemo(() => new Set(chosen.map(i => i.id)), [chosen.map(i => i.id).join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
   const exported = useMemo(() => {
     if (!only.size) return { input: null, text: '', html: '' };
@@ -197,7 +199,18 @@ export function NarvaroExportDialog({
               >
                 {allShown ? 'Avmarkera alla som visas' : 'Markera alla som visas'}
               </button>
-              <span className="text-ui-muted">{chosen.length} av {visible.length} pass markerade</span>
+              <span className="text-ui-muted">
+                {chosen.length} pass markerade{hiddenPicked.length > 0 && `, varav ${hiddenPicked.length} dolda av sökningen`}
+              </span>
+              {hiddenPicked.length > 0 && (
+                <button
+                  type="button"
+                  className="font-semibold underline"
+                  onClick={() => setPicked(prev => new Set(Array.from(prev).filter(id => !hiddenPicked.some(i => i.id === id))))}
+                >
+                  Avmarkera de dolda
+                </button>
+              )}
             </div>
 
             {text ? (

@@ -282,12 +282,34 @@ mobilläget.
 ## 9. Öppet
 
 - Två pass i v. 47 ("Måndag 16/11 · hela dagen", Oliv och Rosa) har
-  noteringar utan schemarad, samma dag som Historiebruk-passen. Det ser ut
-  som att noteringarna hamnat på Hela dagen. Orsaken är inte undersökt
-  (startpasset, mobilens passval eller ett felklick). Startpasset i 3.5 kan
-  minska risken.
+  noteringar utan schemarad, samma dag som Historiebruk-passen. Undersökt
+  2026-12-01, se 9.1.
 - Ämnet före kolon i Innehåll (`subjectOf`) finns bara i några veckor.
   Excel-kolumnen Ämne blir därför ofta titeln. Det ändras inte här.
+
+### 9.1 Noteringar på Hela dagen (2026-12-01)
+
+Den troliga orsaken: `defaultPass` valde Hela dagen när inget pass pågick
+och arket saknade kryss, t.ex. när arket klistrats in på morgonen innan
+närvaron tagits och sidan öppnades före 08:20, och under lunchen. Sidan
+byter inte pass av sig själv när lektionen börjar, och i mobilläget kortas
+rubriken så att "hela dagen" inte syns. Oliv och Rosa visades tillsammans,
+så det blev ett pass som exporten delade på klasserna. Tobias minns inte
+hur det gick till, så orsaken är inte bekräftad.
+
+Rättat samma dag (#300):
+
+- [x] `defaultPass` väljer aldrig Hela dagen när dagen har pass: det som
+  pågår, annars i dag nästa pass efter tid, annars sista med kryss,
+  annars det senaste som börjat eller dagens första. Ny `runningPass`.
+- [x] En gul etikett **Hela dagen** före rubriken i passkortet och i
+  mobilens rubrik, där den inte kortas av (`NarvaroWholeDay.tsx`).
+- [x] En varning när Hela dagen är valt medan ett pass pågår: "Du
+  antecknar för hela dagen. Passet som pågår är 10.00-11.30 Tema Oliv."
+  med knappen **Byt till passet**, i passkortet och i mobilläget.
+
+Inte byggt: att flytta befintliga noteringar från Hela dagen till ett pass.
+v. 47 får rättas för hand om det behövs.
 
 ## 10. Avvikelser från planen
 
@@ -325,7 +347,11 @@ Skrivs av sessionen som bygger stegen.
   Rubriken är som förut när veckan saknar schema.
 - Exportdialogen: veckochippen är borttagna och alla veckor med noteringar
   finns i listan. "Markera alla som visas" blir "Avmarkera alla som visas"
-  när alla är markerade. Bara markerade pass **som syns** exporteras.
+  när alla är markerade. Alla markerade pass exporteras, också de som
+  sökningen döljer; raden säger "varav N dolda av sökningen" och har
+  **Avmarkera de dolda** (rättat 2026-12-01 i #300 efter Codex granskning av #299;
+  först exporterades bara de som syntes, och dolda markeringar föll bort
+  tyst).
 - Sökningen: `stämpel:` med flera ord kräver citattecken
   (`stämpel: "behöver stöd"`). Ett ensamt minus är text. `tid:` tar också
   ett klockslag (`tid: 8`, `tid: 10:15`).

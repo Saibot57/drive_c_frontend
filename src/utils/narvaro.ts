@@ -272,20 +272,41 @@ const isoDate = (d: Date) =>
 export const dayColumns = (table: AttendanceTable, day: string) => table.cols.filter(c => c.day === day);
 
 /**
- * Passet som pågår (från tio minuter före start), annars dagens sista pass
- * där någon är kryssad, annars hela dagen.
+ * Passet som pågår i dag enligt arket, från tio minuter före start, eller
+ * null. Bara kolumner med tid räknas.
+ */
+export function runningPass(table: AttendanceTable, day: string, now: Date): string | null {
+  if (day !== weekdayName(now)) return null;
+  const minutes = now.getHours() * 60 + now.getMinutes();
+  return dayColumns(table, day).find(c => c.time && minutes >= c.time[0] - 10 && minutes <= c.time[1])?.id ?? null;
+}
+
+/**
+ * Passet sidan väljer: det som pågår, annars i dag nästa pass efter tid,
+ * annars dagens sista pass där någon är kryssad, annars det senaste som
+ * börjat (i dag) eller det första. Hela dagen väljs bara när dagen saknar
+ * kolumner, så att noteringar inte hamnar där av sig själva
+ * (docs/plans/narvaro-mina-pass.md, avsnitt 9).
  */
 export function defaultPass(table: AttendanceTable, day: string, now: Date): PassChoice {
   const cols = dayColumns(table, day);
+  if (!cols.length) return 'day';
+  const running = runningPass(table, day, now);
+  if (running) return running;
+  const today = day === weekdayName(now);
   const minutes = now.getHours() * 60 + now.getMinutes();
-  if (day === weekdayName(now)) {
-    const running = cols.find(c => c.time && minutes >= c.time[0] - 10 && minutes <= c.time[1]);
-    if (running) return running.id;
+  if (today) {
+    const next = cols.find(c => c.time && c.time[0] - 10 > minutes);
+    if (next) return next.id;
   }
   for (let i = cols.length - 1; i >= 0; i--) {
     if (table.people.some(p => p.marks[cols[i].index] === true)) return cols[i].id;
   }
-  return 'day';
+  if (today) {
+    const started = cols.filter(c => c.time && c.time[0] <= minutes);
+    if (started.length) return started[started.length - 1].id;
+  }
+  return cols[0].id;
 }
 
 export function defaultDay(table: Pick<AttendanceTable, 'days'>, now: Date): string {
