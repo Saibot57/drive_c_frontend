@@ -77,6 +77,23 @@ describe('useNarvaroProjects', () => {
     unmount();
   });
 
+  it('klassfiltret: alla projektets klasser när projektet öppnas, minst en, och kartan följer det', () => {
+    const { result, unmount } = renderHook(input({ projects: [{ ...project, together: true }] }));
+    act(() => result.current.openProject('hist'));
+    expect(result.current.filter).toEqual(['Oliv', 'Rosa']);
+    act(() => { result.current.toggleFilter('Rosa'); });
+    expect(result.current.filter).toEqual(['Oliv']);
+    expect(result.current.mapChosen).toEqual(['Oliv']);
+    act(() => { result.current.toggleFilter('Oliv'); });
+    expect(result.current.filter).toEqual(['Oliv']);
+    // Ihop: passet visas bara för filtrets klasser.
+    expect(result.current.pick(mondayB, ['Oliv'], () => 'other')?.classes).toEqual(['Oliv']);
+    // Öppnas projektet igen börjar filtret om.
+    act(() => result.current.openProject('hist'));
+    expect(result.current.filter).toEqual(['Oliv', 'Rosa']);
+    unmount();
+  });
+
   it('väljer projektets klass när ett projektpass öppnas', () => {
     const { result, unmount } = renderHook(input());
     const got = result.current.pick(mondayB, ['Oliv', 'Rosa'], k => (k === 'Rosa' ? 'mine' : 'other'));

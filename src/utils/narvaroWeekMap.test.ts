@@ -7,6 +7,7 @@ import {
   isCellSelected,
   mapWeeks,
   sanitizeWeekMapMode,
+  startCell,
   visibleCells,
   weekMapDays,
 } from '@/utils/narvaroWeekMap';
@@ -218,5 +219,24 @@ describe('sanitizeWeekMapMode', () => {
     expect(sanitizeWeekMapMode('day')).toBe('day');
     expect(sanitizeWeekMapMode('week')).toBe('week');
     expect(sanitizeWeekMapMode(3)).toBe('week');
+  });
+});
+
+describe('startCell', () => {
+  const days = weekMapDays(base({ weekEntries: null }));
+  const at = (d: Date) => startCell(days, d);
+
+  it('passet som pågår eller kommer härnäst', () => {
+    // Måndag 16/11 kl. 10.20: passet 10.00 pågår.
+    expect(at(new Date(2026, 10, 16, 10, 20))).toEqual({ day: 'Måndag', pass: days[0].cells[1].pass });
+    // Kl. 11.50: 10.00-passet är mer än en kvart över tiden, nästa är 12.30.
+    expect(at(new Date(2026, 10, 16, 11, 50))).toEqual({ day: 'Måndag', pass: days[0].cells[2].pass });
+    // Efter måndagens sista pass: tisdagens första.
+    expect(at(new Date(2026, 10, 16, 18, 0))?.day).toBe('Tisdag');
+  });
+
+  it('en tidigare vecka: veckans första; en tom karta: null', () => {
+    expect(at(new Date(2027, 0, 1))).toEqual({ day: 'Måndag', pass: days[0].cells[0].pass });
+    expect(startCell([], new Date())).toBeNull();
   });
 });

@@ -8,6 +8,8 @@ import {
   WeekInput,
   effectiveGroups,
   pickProjectPass,
+  projectFilterClasses,
+  toggleProjectFilter,
   projectExport,
   projectPreview,
   ruleTimes,
@@ -275,5 +277,31 @@ describe('projectExport', () => {
     expect(r.extra).toEqual([]);
     const onlyOliv = run({ [WEEK]: { Oliv: sheets.Oliv } });
     expect(onlyOliv.extra.every(x => x.classes[0] === 'Oliv')).toBe(true);
+  });
+});
+
+describe('klassfiltret i ett öppnat projekt', () => {
+  const together = project({ id: 'ihop', together: true, classes: ['Grund', 'Oliv', 'Rosa'], rules: [{ kind: 'time', day: 'Måndag', start: '08:30' }] });
+  const index = projectIndex([together], [input()]);
+  const k = key('Måndag', 0);
+  const pick = (only?: string[]) =>
+    pickProjectPass({ index, projects: [together], key: k, openId: 'ihop', shown: ['Oliv'], chosen: [], ownerOfClass: () => 'other', only });
+
+  it('ihop: passet visas bara för filtrets klasser', () => {
+    expect(pick()?.classes).toEqual(['Grund', 'Oliv', 'Rosa']);
+    expect(pick(['Oliv'])?.classes).toEqual(['Oliv']);
+    expect(pick(['Oliv', 'Rosa'])?.classes).toEqual(['Oliv', 'Rosa']);
+  });
+
+  it('filtret är projektets klasser med ark, och alla när inget giltigt är valt', () => {
+    expect(projectFilterClasses(together, ['Oliv', 'Rosa', 'Annan'], [])).toEqual(['Oliv', 'Rosa']);
+    expect(projectFilterClasses(together, ['Oliv', 'Rosa'], ['Rosa', 'Annan'])).toEqual(['Rosa']);
+    expect(projectFilterClasses(together, ['Oliv', 'Rosa'], ['Annan'])).toEqual(['Oliv', 'Rosa']);
+  });
+
+  it('den sista klassen går inte att välja bort', () => {
+    expect(toggleProjectFilter(['Oliv', 'Rosa'], 'Rosa')).toEqual(['Oliv']);
+    expect(toggleProjectFilter(['Oliv'], 'Oliv')).toEqual(['Oliv']);
+    expect(toggleProjectFilter(['Oliv'], 'Grund')).toEqual(['Oliv', 'Grund']);
   });
 });

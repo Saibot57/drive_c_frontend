@@ -113,7 +113,7 @@ import { exampleTable } from '@/utils/narvaroExample';
 import { PurgeTier, dismissWeek, purgeBadge, purgeInfo, purgeWhen, sanitizeDismissed, weeksNearPurge } from '@/utils/narvaroRetention';
 import { entriesForChoice, entriesForClasses, myClassesNow, sortForDisplay } from '@/utils/narvaroSchedule';
 import { collectTeacherNames } from '@/utils/scheduleStats';
-import { WeekMapMode, adjacentPass, mapWeeks, sanitizeWeekMapMode, visibleCells, weekMapDays } from '@/utils/narvaroWeekMap';
+import { WeekMapMode, adjacentPass, isCellSelected, mapWeeks, sanitizeWeekMapMode, startCell, visibleCells, weekMapDays } from '@/utils/narvaroWeekMap';
 import {
   MINE_FILTER_KEY,
   MineFilter,
@@ -300,6 +300,8 @@ export default function Narvaro() {
   // Mina pass: andras pass döljs i kartan och i mobilens passval.
   const [mineFilter, setMineFilter] = usePersistentState(MINE_FILTER_KEY, sanitizeMineFilter, MINE_DEFAULT);
   const visibleMap = visibleCells(mapDays, isExample ? 'all' : proj.mapFilter(mineFilter), { day, pass });
+  // Med öppnat projekt: projektets rutor, utan undantaget för det valda passet.
+  const projectCells = proj.open && !isExample ? visibleCells(mapDays, { project: proj.open.id }).days : null;
   // Veckoraden: veckor med ark eller noteringar, men bara de som har ett ark att visa.
   // Pricken räknar inte noteringar i andras pass, när veckans schema är inläst.
   const myName = scheduleName.name;
@@ -326,9 +328,11 @@ export default function Narvaro() {
     userPicked.current = true;
     setViewWeek(week);
   };
+  // Med öppnat projekt visar veckoraden bara projektets veckor.
+  const rowWeeks = proj.open ? shownWeeks.filter(w => w.week >= proj.open!.first && w.week <= proj.open!.last) : shownWeeks;
   const stepWeek = (step: -1 | 1) => {
-    const at = shownWeeks.findIndex(w => w.week === viewWeek);
-    const next = shownWeeks[at + step];
+    const at = rowWeeks.findIndex(w => w.week === viewWeek);
+    const next = at < 0 ? rowWeeks[step > 0 ? 0 : rowWeeks.length - 1] : rowWeeks[at + step];
     if (next) showWeek(next.week);
   };
   const pickPass = (d: string, p: PassChoice) => {
@@ -349,6 +353,24 @@ export default function Narvaro() {
     setMobileView('groups');
     setManageOpen(false);
     setProjectsOpen(false);
+  };
+  /**
+   * Klasschippen med öppnat projekt: filtret i projektet. Visas ett projektpass
+   * byter passet till filtrets klasser direkt, också när klasserna är ihop.
+   */
+  const toggleProjectClass = (k: string) => {
+    if (!proj.open) return;
+    const next = proj.toggleFilter(k);
+    userPicked.current = true;
+    if (pass === 'day') return;
+    const shownHere = selectionForDay(sheets, allClasses, next, day);
+    const hit = proj.pick(
+      sessionKey(combineSheets(sheets, shownHere), day, pass, viewNow),
+      shownHere,
+      c => ownerFn(combineSheets(sheets, [c]), day, [c])(pass),
+      next,
+    );
+    if (hit) setChosen(hit.classes);
   };
   /** Öppnar projektet i kartan: dess klasser, och den här veckan om den ligger i perioden. */
   const openProjectNow = (id: string) => {
@@ -528,6 +550,16 @@ export default function Narvaro() {
     setNaming(null);
   };
   useEffect(() => setNaming(null), [key]);
+  // Med öppnat projekt står sidan alltid på ett projektpass: när projektet
+  // öppnas, veckan byts eller filtret ändras väljs projektets pass som pågår
+  // eller kommer härnäst, annars veckans första (`startCell`).
+  const projectCellsKey = projectCells ? projectCells.map(d => `${d.day}:${d.cells.map(c => c.pass).join(',')}`).join('|') : '';
+  useEffect(() => {
+    if (!projectCells) return;
+    if (projectCells.some(d => d.day === day && d.cells.some(c => isCellSelected(c, pass)))) return;
+    const start = startCell(projectCells, now);
+    if (start) pickPass(start.day, start.pass);
+  }, [proj.open?.id, viewWeek, projectCellsKey, day, pass]); // eslint-disable-line react-hooks/exhaustive-deps
   // Slumpade och tomma grupper är inte längre en indelnings: namnen och `from` släpps.
   // Ett projektpass grupper märks med projektet och räknas inte in i gränsen för sparade pass.
   const saveGroups = (next: PassGroups | string[][]) => {
@@ -747,7 +779,20 @@ export default function Narvaro() {
     people: currentLatest[k].table.people.length,
     schools: currentLatest[k].table.groups.length,
   }));
-  const classChips = !isExample && shownClasses.length > 1 ? shownClasses.map(k => (
+  // Med öppnat projekt är chippen projektets klassfilter (docs/plans/narvaro-projekt.md, avsnitt 22).
+  const projectClassChoices = proj.open ? allClasses.filter(k => proj.open!.classes.includes(k)) : [];
+  const classChips = proj.open ? (projectClassChoices.length > 1 ? projectClassChoices.map(k => (
+    <button
+      key={k}
+      type="button"
+      className={chip(proj.filter.includes(k))}
+      aria-pressed={proj.filter.includes(k)}
+      onClick={() => toggleProjectClass(k)}
+      title="Visa bara projektets pass och elever för de valda klasserna"
+    >
+      {classLabel(k)}
+    </button>
+  )) : null) : !isExample && shownClasses.length > 1 ? shownClasses.map(k => (
     <button
       key={k}
       type="button"
@@ -1011,7 +1056,7 @@ export default function Narvaro() {
             mode={mapMode}
             onMode={setMapMode}
             title={`Vecka ${weekNumber(viewWeek)}`}
-            weeks={isExample ? undefined : shownWeeks}
+            weeks={isExample ? undefined : rowWeeks}
             shownWeek={viewWeek}
             onWeek={showWeek}
             onStepWeek={isExample ? undefined : stepWeek}
@@ -1061,7 +1106,7 @@ export default function Narvaro() {
               ownerOf={isExample ? undefined : c => colOwner(c.id)}
               filter={mineFilter}
               onFilter={setMineFilter}
-              projectOf={proj.open ? c => proj.projectsAt(sessionKey(table, day, c.id, viewNow), proj.open!.classes).includes(proj.open!.id) : undefined}
+              projectOf={proj.open ? c => proj.projectsAt(sessionKey(table, day, c.id, viewNow), proj.mapChosen).includes(proj.open!.id) : undefined}
               onCloseProject={proj.closeProject}
             />
             {ownerControl && <ChipRow label="Vems">{ownerControl}</ChipRow>}
